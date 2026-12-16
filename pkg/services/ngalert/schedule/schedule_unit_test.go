@@ -1184,7 +1184,7 @@ type mockAlertRuleStopReasonProvider struct {
 	mock.Mock
 }
 
-func (m *mockAlertRuleStopReasonProvider) FindReason(ctx context.Context, logger log.Logger, key models.AlertRuleKeyWithGroup) (error, error) {
+func (m *mockAlertRuleStopReasonProvider) FindReason(ctx context.Context, logger log.Logger, key models.RuleKey) (error, error) {
 	args := m.Called(ctx, logger, key)
 	return args.Error(0), args.Error(1)
 }
@@ -1225,7 +1225,7 @@ func TestSchedule_deleteAlertRule(t *testing.T) {
 
 			sch.deleteAlertRule(ctx, key)
 
-			mockReasonProvider.AssertCalled(t, "FindReason", mock.Anything, mock.Anything, rule.GetKeyWithGroup())
+			mockReasonProvider.AssertCalled(t, "FindReason", mock.Anything, mock.Anything, rule.GetRuleKey())
 
 			require.ErrorIs(t, info.(*alertRule).ctx.Err(), expectedReason)
 			require.False(t, sch.registry.exists(key))
@@ -1248,7 +1248,7 @@ func TestSchedule_deleteAlertRule(t *testing.T) {
 
 			sch.deleteAlertRule(ctx, key)
 
-			mockReasonProvider.AssertCalled(t, "FindReason", mock.Anything, mock.Anything, rule.GetKeyWithGroup())
+			mockReasonProvider.AssertCalled(t, "FindReason", mock.Anything, mock.Anything, rule.GetRuleKey())
 
 			require.ErrorIs(t, info.(*alertRule).ctx.Err(), errRuleDeleted)
 			require.False(t, sch.registry.exists(key))
@@ -1271,7 +1271,7 @@ func TestSchedule_deleteAlertRule(t *testing.T) {
 
 			sch.deleteAlertRule(ctx, key)
 
-			mockReasonProvider.AssertCalled(t, "FindReason", mock.Anything, mock.Anything, rule.GetKeyWithGroup())
+			mockReasonProvider.AssertCalled(t, "FindReason", mock.Anything, mock.Anything, rule.GetRuleKey())
 
 			require.ErrorIs(t, info.(*alertRule).ctx.Err(), expectedReason)
 			require.False(t, sch.registry.exists(key))
@@ -1291,6 +1291,14 @@ type schedulerOpts struct {
 	clock           clock.Clock
 	gateUntilWarm   bool
 	warmGateTimeout time.Duration
+	instanceStore   state.InstanceStore
+}
+
+// withInstanceStore replaces the fake instance store and uses the per-rule sync persister, the production default.
+func withInstanceStore(store state.InstanceStore) func(opts *schedulerOpts) {
+	return func(opts *schedulerOpts) {
+		opts.instanceStore = store
+	}
 }
 
 func withSchedulerClock(clock clock.Clock) func(opts *schedulerOpts) {
@@ -1417,8 +1425,14 @@ func setupScheduler(
 		RequireWarm:     opts.gateUntilWarm,
 		WarmGateTimeout: opts.warmGateTimeout,
 	}
-	syncStatePersister := state.NewSyncStatePersisiter(log.New("ngalert.state.manager.perist"), managerCfg)
-	st := state.NewManager(managerCfg, syncStatePersister)
+	var persister state.StatePersister
+	if opts.instanceStore != nil {
+		managerCfg.InstanceStore = opts.instanceStore
+		persister = state.NewSyncRuleStatePersister(log.New("ngalert.state.manager.perist"), managerCfg)
+	} else {
+		persister = state.NewSyncStatePersisiter(log.New("ngalert.state.manager.perist"), managerCfg)
+	}
+	st := state.NewManager(managerCfg, persister)
 
 	return NewScheduler(schedCfg, st)
 }
