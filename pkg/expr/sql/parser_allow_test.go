@@ -517,6 +517,11 @@ SELECT
   FROM_BASE64('SGVsbG8sIFdvcmxkIQ==') as from_base64_val,
   FORMAT(12332.123456, 4) as format_val,
   QUOTE('hello') as quote_val,
+  HEX('abc') as hex_val,
+  UNHEX('616263') as unhex_val,
+  TO_BASE64('abc') as to_base64_val,
+  BIN(12) as bin_val,
+  OCT(12) as oct_val,
 
   -- Regex
   'a' REGEXP '^[a-d]' AS regexp_val,
