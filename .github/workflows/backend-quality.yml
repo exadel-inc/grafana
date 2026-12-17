@@ -93,7 +93,9 @@ jobs:
           # that belong to the root module.
           root_module="$(go list -m -f '{{if eq .Dir "'"$root"'"}}{{.Path}}{{end}}')"
           root_packages() {
-            go list -f '{{if and .Module (eq .Module.Path "'"$root_module"'")}}{{.ImportPath}}{{end}}' ./...
+            # golangci-lint takes directories, not import paths.
+            go list -f '{{if and .Module (eq .Module.Path "'"$root_module"'")}}{{.Dir}}{{end}}' ./... \
+              | grep . | sed "s|^$root|.|"
           }
           case "$GROUP" in
             apps-modules) mapfile -t targets < <(module_dirs | grep "^$root/apps/" | sed 's|$|/...|') ;;
