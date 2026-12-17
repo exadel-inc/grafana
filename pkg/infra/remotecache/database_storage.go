@@ -41,9 +41,9 @@ func (dc *databaseCache) Run(ctx context.Context) error {
 func (dc *databaseCache) internalRunGC() {
 	err := dc.SQLStore.WithDbSession(context.Background(), func(session *db.Session) error {
 		now := getTime().Unix()
-		sql := `DELETE FROM cache_data WHERE (? - created_at) >= expires AND expires <> 0`
+		sql := `DELETE FROM cache_data WHERE ((? - created_at) >= expires OR created_at > ?) AND expires <> 0`
 
-		_, err := session.Exec(sql, now)
+		_, err := session.Exec(sql, now, now)
 		return err
 	})
 
@@ -67,7 +67,10 @@ func (dc *databaseCache) Get(ctx context.Context, key string) ([]byte, error) {
 		}
 
 		if cacheHit.Expires > 0 {
-			existedButExpired := getTime().Unix()-cacheHit.CreatedAt >= cacheHit.Expires
+			age := getTime().Unix() - cacheHit.CreatedAt
+			// A negative age means the item was written while the clock was ahead; treat it as expired
+			// so it does not linger until the clock catches up.
+			existedButExpired := age < 0 || age >= cacheHit.Expires
 			if existedButExpired {
 				err = dc.Delete(ctx, key) // ignore this error since we will return `ErrCacheItemNotFound` anyway
 				if err != nil {
