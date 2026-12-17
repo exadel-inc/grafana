@@ -78,6 +78,23 @@ func TestSQLService(t *testing.T) {
 		}
 	})
 
+	t.Run("hidden sql expression does not mark its input for sql conversion", func(t *testing.T) {
+		for _, hide := range []bool{false, true} {
+			queries := newABSQLQueries("SELECT * FROM A")
+			queries[1].JSON = json.RawMessage(fmt.Sprintf(`{ "datasource": { "uid": "__expr__", "type": "__expr__"}, "type": "sql", "expression": "SELECT * FROM A", "hide": %t }`, hide))
+			s, req := newMockQueryService(resp, queries)
+			s.features = featuremgmt.WithFeatures(featuremgmt.FlagSqlExpressions)
+
+			pl, err := s.BuildPipeline(t.Context(), req)
+			require.NoError(t, err)
+
+			dsNode, ok := pl[0].(*DSNode)
+			require.True(t, ok)
+			require.Equal(t, "A", dsNode.RefID())
+			require.Equal(t, !hide, dsNode.isInputToSQLExpr)
+		}
+	})
+
 	t.Run("load_file is blocked", func(t *testing.T) {
 		s, req := newMockQueryService(resp,
 			newABSQLQueries(`SELECT CAST(load_file('/etc/topSecretz') AS CHAR(10000) CHARACTER SET utf8)`),

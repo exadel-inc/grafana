@@ -423,9 +423,13 @@ nextNode:
 			}
 
 			// If the input is SQL, conversion is handled differently
-			if _, ok := cmdNode.Command.(*SQLCommand); ok {
+			if sqlCmd, ok := cmdNode.Command.(*SQLCommand); ok {
 				if dsNode, ok := neededNode.(*DSNode); ok {
-					dsNode.isInputToSQLExpr = true
+					// A hidden SQL expression's output is discarded, so its input must keep
+					// its original shape for other consumers instead of being converted.
+					if !sqlCmd.hidden {
+						dsNode.isInputToSQLExpr = true
+					}
 				} else {
 					// Only allow data source nodes as SQL expression inputs for now
 					return fmt.Errorf("only data source queries may be inputs to a sql expression, %v is the input for %v", neededVar, cmdNode.RefID())
