@@ -1,4 +1,4 @@
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import uPlot from 'uplot';
 
 import { type UPlotConfigBuilder } from '../config/UPlotConfigBuilder';
@@ -152,12 +152,17 @@ export interface XAxisInteractionAreaPluginProps {
  * Properly manages event listener lifecycle to prevent memory leaks.
  */
 export const XAxisInteractionAreaPlugin = ({ config, queryZoom }: XAxisInteractionAreaPluginProps) => {
+  const queryZoomRef = useRef(queryZoom);
+  useLayoutEffect(() => {
+    queryZoomRef.current = queryZoom;
+  }, [queryZoom]);
+
   useLayoutEffect(() => {
     let cleanup: (() => void) | undefined;
 
     config.addHook('init', (u) => {
-      if (queryZoom != null) {
-        cleanup = setupXAxisPan(u, config, queryZoom);
+      if (queryZoomRef.current != null) {
+        cleanup = setupXAxisPan(u, config, (range) => queryZoomRef.current?.(range));
       }
     });
 
@@ -166,7 +171,7 @@ export const XAxisInteractionAreaPlugin = ({ config, queryZoom }: XAxisInteracti
         cleanup();
       }
     };
-  }, [config, queryZoom]);
+  }, [config]);
 
   return null;
 };
