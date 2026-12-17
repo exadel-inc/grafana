@@ -54,6 +54,10 @@ export const defaultCodeOptions: Partial<CodeOptions> = {
 };
 
 export interface Options {
+  /**
+   * Render single line breaks in markdown as <br>. Off by default so existing content does not reflow.
+   */
+  breaks?: boolean;
   code?: CodeOptions;
   content: string;
   css?: string;
@@ -70,6 +74,7 @@ export interface Options {
 }
 
 export const defaultOptions: Partial<Options> = {
+  breaks: false,
   content: `# Title
 
 For markdown syntax help: [commonmark.org/help](https://commonmark.org/help/)`,

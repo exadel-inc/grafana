@@ -24,6 +24,14 @@ export const plugin = new PanelPlugin<Options>(TextPanel)
         },
         defaultValue: defaultOptions.mode,
       })
+      .addBooleanSwitch({
+        path: 'breaks',
+        name: t('text.name-breaks', 'Line breaks'),
+        description: t('text.description-breaks', 'Render single line breaks as new lines'),
+        category,
+        defaultValue: defaultOptions.breaks,
+        showIf: (v) => v.mode === TextMode.Markdown,
+      })
       .addSelect({
         path: 'code.language',
         name: t('text.name-language', 'Language'),

@@ -58,6 +58,7 @@ export interface TextNGEditorProps {
   css?: string;
   content: string;
   mode: TextMode;
+  breaks?: boolean;
   showLineNumbers: boolean;
   codeLanguage?: CodeLanguage;
   renderMode?: RenderMode;
@@ -104,6 +105,7 @@ export function TextNGEditor({
   css,
   content,
   mode,
+  breaks,
   showLineNumbers,
   codeLanguage,
   renderMode,
@@ -246,8 +248,8 @@ export function TextNGEditor({
   );
 
   const previewHtml = useMemo(
-    () => (mode === TextMode.Code ? '' : transformContent(mode, interpolatedContent, config.disableSanitizeHtml)),
-    [mode, interpolatedContent]
+    () => (mode === TextMode.Code ? '' : transformContent(mode, interpolatedContent, config.disableSanitizeHtml, breaks)),
+    [mode, interpolatedContent, breaks]
   );
 
   let editorLanguage: CodeMirrorEditorLanguage | undefined;
