@@ -177,7 +177,7 @@ func TestChunkedQueryMiddleware(t *testing.T) {
 		require.NoError(t, reg.Add(t.Context(), p))
 
 		mw, err := backend.HandlerFromMiddlewares(
-			client.ProvideService(reg),
+			client.ProvideService(reg, nil),
 			NewChunkedQueryMiddleware(),
 			backend.NewErrorSourceMiddleware(),
 		)
@@ -368,7 +368,7 @@ func TestChunkedQueryMiddleware_TestDataParity(t *testing.T) {
 	require.NoError(t, reg.Add(t.Context(), p))
 
 	mw, err := backend.HandlerFromMiddlewares(
-		client.ProvideService(reg),
+		client.ProvideService(reg, nil),
 		NewChunkedQueryMiddleware(),
 		backend.NewErrorSourceMiddleware(),
 	)
@@ -578,7 +578,7 @@ func newGRPCMiddlewareHandler(t *testing.T, srv pluginv2.DataServer) *backend.Mi
 	require.NoError(t, reg.Add(t.Context(), p))
 
 	mw, err := backend.HandlerFromMiddlewares(
-		client.ProvideService(reg),
+		client.ProvideService(reg, nil),
 		NewChunkedQueryMiddleware(),
 		backend.NewErrorSourceMiddleware(),
 	)
