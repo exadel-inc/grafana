@@ -7787,6 +7787,7 @@
       "title-error-loading-dashboard": "Error loading dashboard"
     },
     "dashboard-scene": {
+      "error-public-dashboard-repeated-panel": "Repeated panels are not supported in public dashboards",
       "modal": {
         "cancel": "Cancel",
         "discard": "Discard",

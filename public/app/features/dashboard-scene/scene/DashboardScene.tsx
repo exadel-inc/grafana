@@ -2368,6 +2368,16 @@ export class DashboardScene extends SceneObjectBase<DashboardSceneState> impleme
 
     if (panel && panel.state.key) {
       if (isRepeatCloneOrChildOf(panel)) {
+        // Public dashboards only execute queries of saved panels, so the hashed clone ID would
+        // fail with a 404 panelNotFound. Fail early with a clear error instead.
+        if (config.publicDashboardAccessToken) {
+          throw new Error(
+            t(
+              'dashboard-scene.dashboard-scene.error-public-dashboard-repeated-panel',
+              'Repeated panels are not supported in public dashboards'
+            )
+          );
+        }
         // We check if any of the panel ancestors are clones because we can't use the original panel ID in this case
         panelId = djb2Hash(panel.getPathId());
       } else {

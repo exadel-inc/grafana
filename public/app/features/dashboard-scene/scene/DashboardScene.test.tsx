@@ -2570,6 +2570,30 @@ describe('DashboardScene', () => {
       const queryRunner = sceneGraph.findObject(scene, (o) => o.state.key === 'data-query-runner2')!;
       expect(scene.enrichDataRequest(queryRunner).panelId).toEqual(3670868617);
     });
+
+    describe('on a public dashboard', () => {
+      const originalToken = config.publicDashboardAccessToken;
+
+      beforeEach(() => {
+        config.publicDashboardAccessToken = 'test-token';
+      });
+
+      afterEach(() => {
+        config.publicDashboardAccessToken = originalToken;
+      });
+
+      it('Should throw a clear error for cloned panels', () => {
+        const queryRunner = sceneGraph.findObject(scene, (o) => o.state.key === 'data-query-runner2')!;
+        expect(() => scene.enrichDataRequest(queryRunner)).toThrow(
+          'Repeated panels are not supported in public dashboards'
+        );
+      });
+
+      it('Should keep the saved panel ID for original panels', () => {
+        const queryRunner = sceneGraph.findObject(scene, (o) => o.state.key === 'data-query-runner')!;
+        expect(scene.enrichDataRequest(queryRunner).panelId).toEqual(1);
+      });
+    });
   });
 
   describe('When variables change', () => {
