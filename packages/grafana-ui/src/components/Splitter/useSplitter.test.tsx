@@ -532,6 +532,41 @@ describe('useSplitter', () => {
       expect(resizeObservers[0].disconnect).toHaveBeenCalledTimes(1);
     });
 
+    // The stubbed pane measures the same at its min and max, so every attempt is clamped. Its
+    // measured size changes without an observer notification, so only the handler can report it.
+    it.each([
+      { input: 'pointer', attemptResize: () => dragSplitterBy(-50) },
+      {
+        input: 'keyboard',
+        attemptResize: async () => {
+          jest
+            .spyOn(window, 'requestAnimationFrame')
+            .mockImplementationOnce((callback) => {
+              callback(0);
+              return 0;
+            })
+            .mockImplementation(() => 0);
+          const user = userEvent.setup();
+          screen.getByRole('separator').focus();
+          await user.keyboard('{ArrowLeft>}');
+        },
+      },
+    ])('keeps the rendered share when a $input resize of a flex splitter is clamped', async ({ attemptResize }) => {
+      const { container } = render(
+        <TestSplitter direction="row" initialSize={0.3} primaryWidth={300} containerWidth={1016} />
+      );
+      const handle = screen.getByRole('separator');
+      const primaryPane = container.firstElementChild!.firstElementChild!;
+      expect(handle).toHaveAttribute('aria-valuenow', '30');
+      jest
+        .spyOn(primaryPane, 'getBoundingClientRect')
+        .mockReturnValue({ ...primaryPane.getBoundingClientRect(), width: 200, right: 200 });
+
+      await attemptResize();
+
+      expect(handle).toHaveAttribute('aria-valuenow', '20');
+    });
+
     it('stays in range while dragging a pixel splitter', async () => {
       render(<TestSplitter direction="row" usePixels initialSize={330} primaryWidth={670} containerWidth={1016} />);
 
