@@ -131,6 +131,23 @@ func TestGetBaseFrontendSettings(t *testing.T) {
 		}
 	})
 
+	t.Run("disables unified alerting for orgs listed in DisabledOrgs", func(t *testing.T) {
+		enabled := true
+		cfg := setting.NewCfg()
+		cfg.UnifiedAlerting.Enabled = &enabled
+		cfg.UnifiedAlerting.DisabledOrgs = map[int64]struct{}{2: {}}
+		license := &licensing.OSSLicensingService{Cfg: cfg}
+
+		for orgID, want := range map[int64]bool{1: true, 2: false} {
+			reqCtx := newTestReqContext()
+			reqCtx.OrgID = orgID
+
+			settings, err := GetBaseFrontendSettings(reqCtx, cfg, license, nil)
+			require.NoError(t, err)
+			assert.Equal(t, want, settings.UnifiedAlertingEnabled, "org %d", orgID)
+		}
+	})
+
 	t.Run("populates plugins CDN base URL when the CDN is enabled", func(t *testing.T) {
 		cfg := setting.NewCfg()
 		license := &licensing.OSSLicensingService{Cfg: cfg}
