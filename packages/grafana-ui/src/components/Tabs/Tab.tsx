@@ -90,43 +90,44 @@ export const Tab = React.forwardRef<HTMLElement, TabProps>(
       title: !!tooltip ? undefined : otherProps.title, // If tooltip is provided, don't set the title on the link or button, it looks weird
     };
 
-    let tab = null;
-
-    if (href) {
-      tab = (
-        <div className={cx(tabsStyles.item, truncate && tabsStyles.itemTruncate, className)}>
-          <a
-            {...commonProps}
-            href={disabled ? undefined : href}
-            // don't think we can avoid the type assertion here :(
-            // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
-            ref={ref as React.ForwardedRef<HTMLAnchorElement>}
-          >
-            {content()}
-          </a>
-        </div>
+    // Anchor the tooltip on the role="tab" element so it, not the item div, gets tabIndex and aria-describedby.
+    // Tooltip replaces the child's ref with its own and forwards it.
+    const withTooltip = (element: React.JSX.Element) =>
+      tooltip ? (
+        <Tooltip content={tooltip} ref={ref}>
+          {element}
+        </Tooltip>
+      ) : (
+        element
       );
-    } else {
-      tab = (
-        <div className={cx(tabsStyles.item, truncate && tabsStyles.itemTruncate, className)}>
-          <button
-            {...commonProps}
-            type="button"
-            // don't think we can avoid the type assertion here :(
-            // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
-            ref={ref as React.ForwardedRef<HTMLButtonElement>}
-          >
-            {content()}
-          </button>
-        </div>
-      );
-    }
 
-    if (tooltip) {
-      return <Tooltip content={tooltip}>{tab}</Tooltip>;
-    }
-
-    return tab;
+    return (
+      <div className={cx(tabsStyles.item, truncate && tabsStyles.itemTruncate, className)}>
+        {href
+          ? withTooltip(
+              <a
+                {...commonProps}
+                href={disabled ? undefined : href}
+                // don't think we can avoid the type assertion here :(
+                // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+                ref={ref as React.ForwardedRef<HTMLAnchorElement>}
+              >
+                {content()}
+              </a>
+            )
+          : withTooltip(
+              <button
+                {...commonProps}
+                type="button"
+                // don't think we can avoid the type assertion here :(
+                // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+                ref={ref as React.ForwardedRef<HTMLButtonElement>}
+              >
+                {content()}
+              </button>
+            )}
+      </div>
+    );
   }
 );
 

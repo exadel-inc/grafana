@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { JSX } from 'react';
+import { createRef, type JSX } from 'react';
 
 import { Tab } from './Tab';
 import { TabsBar } from './TabsBar';
@@ -101,6 +101,38 @@ describe('Tabs', () => {
     await user.hover(tab);
 
     expect(await screen.findByText('Tooltip content')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['button', undefined],
+    ['link', '/some-path'],
+  ])('should anchor the tooltip on the %s tab element', async (_, href) => {
+    const ref = createRef<HTMLElement>();
+    const { user } = setup(
+      <TabsBar>
+        <Tab label="Settings" href={href} tooltip="Ways to improve your setup" ref={ref} />
+      </TabsBar>
+    );
+
+    const tab = screen.getByRole('tab', { name: 'Settings' });
+    expect(ref.current).toBe(tab);
+    expect(tab.parentElement).not.toHaveAttribute('tabindex');
+
+    await user.tab();
+    expect(tab).toHaveFocus();
+    const tooltip = await screen.findByRole('tooltip');
+    expect(tab).toHaveAttribute('aria-describedby', tooltip.id);
+    expect(tab.parentElement).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('should keep a disabled tab with a tooltip out of the tab order', () => {
+    render(
+      <TabsBar>
+        <Tab label="Disabled Tab" disabled={true} tooltip="Not available" />
+      </TabsBar>
+    );
+
+    expect(screen.getByRole('tab', { name: 'Disabled Tab' })).toHaveAttribute('tabindex', '-1');
   });
 
   it('should render tabs as links when href is provided', () => {
