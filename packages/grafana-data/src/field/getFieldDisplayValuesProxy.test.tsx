@@ -77,6 +77,12 @@ describe('getFieldDisplayValuesProxy', () => {
     expect(p[1].numeric).toEqual(300);
   });
 
+  it('exposes the field labels', () => {
+    const p = getFieldDisplayValuesProxy({ frame: dataShortTimeRange, rowIndex: 0 });
+    expect(p.power.labels).toEqual({ name: 'POWAH!' });
+    expect(p.Time.labels).toBeUndefined();
+  });
+
   it('should return undefined when missing', () => {
     const p = getFieldDisplayValuesProxy({ frame: dataShortTimeRange, rowIndex: 0 });
     expect(p.xyz).toBeUndefined();

@@ -108,6 +108,10 @@ describe('dataMacros', () => {
     expect(_templateSrv.replace('${__data.name}', scopedVars)).toBe('frameName');
     expect(_templateSrv.replace('${__data.refId}', scopedVars)).toBe('refIdA');
     expect(_templateSrv.replace('${__data.fields[0]:percentencode}', scopedVars)).toBe('10%25');
+    expect(_templateSrv.replace('${__data.fields[0].labels.cluster}', scopedVars)).toBe('US');
+    expect(_templateSrv.replace('${__data.fields["CoolNumber"].labels.region:percentencode}', scopedVars)).toBe(
+      'west%3D1'
+    );
   });
 
   it('${__data.*} should return match when the rowIndex is missing dataContext is not there', () => {
