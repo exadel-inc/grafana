@@ -618,7 +618,7 @@ export class PanelDataPaneNext extends SceneObjectBase<PanelDataPaneNextState> {
 
     transformations.splice(index, 1);
     transformer.setState({ transformations });
-    this.runQueries();
+    transformer.reprocessTransformations();
   };
 
   public toggleTransformationDisabled = (index: number) => {
@@ -630,7 +630,7 @@ export class PanelDataPaneNext extends SceneObjectBase<PanelDataPaneNextState> {
     const transformation = transformations[index];
     transformations[index] = { ...transformation, disabled: !transformation.disabled };
     transformer.setState({ transformations });
-    this.runQueries();
+    transformer.reprocessTransformations();
   };
 
   public bulkDeleteTransformations = (indices: number[]) => {
@@ -643,7 +643,7 @@ export class PanelDataPaneNext extends SceneObjectBase<PanelDataPaneNextState> {
       (_, i) => !indexSet.has(i)
     );
     transformer.setState({ transformations });
-    this.runQueries();
+    transformer.reprocessTransformations();
   };
 
   public bulkToggleTransformationsDisabled = (indices: number[], disabled: boolean) => {
@@ -656,7 +656,7 @@ export class PanelDataPaneNext extends SceneObjectBase<PanelDataPaneNextState> {
       indexSet.has(i) ? { ...t, disabled } : t
     );
     transformer.setState({ transformations });
-    this.runQueries();
+    transformer.reprocessTransformations();
   };
 
   /**
@@ -830,7 +830,6 @@ export class PanelDataPaneNext extends SceneObjectBase<PanelDataPaneNextState> {
 
   public updateTransformation = (oldConfig: DataTransformerConfig, newConfig: DataTransformerConfig) => {
     const panel = this.state.panelRef.resolve();
-    const queryRunner = getQueryRunnerFor(panel);
     const dataTransformer = panel.state.$data;
 
     if (!(dataTransformer instanceof SceneDataTransformer)) {
@@ -849,11 +848,6 @@ export class PanelDataPaneNext extends SceneObjectBase<PanelDataPaneNextState> {
 
     transformations[index] = newConfig;
     dataTransformer.setState({ transformations });
-
-    if (!queryRunner) {
-      return;
-    }
-
-    queryRunner.runQueries();
+    dataTransformer.reprocessTransformations();
   };
 }

@@ -355,6 +355,7 @@ describe('PanelDataPaneNext', () => {
       });
 
       jest.spyOn(mockTransformer, 'setState');
+      jest.spyOn(mockTransformer, 'reprocessTransformations').mockImplementation(() => {});
       mockPanel.state.$data = mockTransformer;
     });
 
@@ -429,7 +430,8 @@ describe('PanelDataPaneNext', () => {
             { id: 'filter', options: {} },
           ],
         });
-        expect(mockQueryRunner.runQueries).toHaveBeenCalled();
+        expect(mockTransformer.reprocessTransformations).toHaveBeenCalled();
+        expect(mockQueryRunner.runQueries).not.toHaveBeenCalled();
       });
 
       it('should not delete a transformation if the index is out of bounds', () => {
@@ -461,6 +463,7 @@ describe('PanelDataPaneNext', () => {
         });
       });
 
+      // reportTransformationEditInteraction is throttled, so only one test may call updateTransformation
       it('reports grafana_panel_transformations_clicked with action edit when updateTransformation is called', () => {
         const oldConfig = mockTransformations[1];
         const newConfig = { id: 'reduce', options: { mode: 'sum' } };
@@ -472,6 +475,11 @@ describe('PanelDataPaneNext', () => {
           type: 'reduce',
           action: 'edit',
         });
+        expect(mockTransformer.setState).toHaveBeenCalledWith({
+          transformations: [mockTransformations[0], newConfig, mockTransformations[2]],
+        });
+        expect(mockTransformer.reprocessTransformations).toHaveBeenCalled();
+        expect(mockQueryRunner.runQueries).not.toHaveBeenCalled();
       });
 
       it('reports grafana_panel_transformations_clicked with action delete when deleteTransformation is called', () => {
@@ -497,6 +505,8 @@ describe('PanelDataPaneNext', () => {
             { id: 'filter', options: {} },
           ],
         });
+        expect(mockTransformer.reprocessTransformations).toHaveBeenCalled();
+        expect(mockQueryRunner.runQueries).not.toHaveBeenCalled();
       });
 
       it('should not toggle if the index is out of bounds', () => {
@@ -1860,6 +1870,7 @@ describe('PanelDataPaneNext', () => {
       });
 
       jest.spyOn(mockTransformer, 'setState');
+      jest.spyOn(mockTransformer, 'reprocessTransformations').mockImplementation(() => {});
       mockPanel.state.$data = mockTransformer;
     });
 
@@ -1869,7 +1880,8 @@ describe('PanelDataPaneNext', () => {
       expect(mockTransformer.setState).toHaveBeenCalledWith({
         transformations: [{ id: 'reduce', options: {} }],
       });
-      expect(mockQueryRunner.runQueries).toHaveBeenCalled();
+      expect(mockTransformer.reprocessTransformations).toHaveBeenCalled();
+      expect(mockQueryRunner.runQueries).not.toHaveBeenCalled();
     });
 
     it('bulkToggleTransformationsDisabled disables specified transformations', () => {
@@ -1882,7 +1894,8 @@ describe('PanelDataPaneNext', () => {
           { id: 'filter', options: {} },
         ],
       });
-      expect(mockQueryRunner.runQueries).toHaveBeenCalled();
+      expect(mockTransformer.reprocessTransformations).toHaveBeenCalled();
+      expect(mockQueryRunner.runQueries).not.toHaveBeenCalled();
     });
 
     it('bulkToggleTransformationsDisabled leaves a transformation with a static refId in place', () => {
@@ -1892,6 +1905,7 @@ describe('PanelDataPaneNext', () => {
         $data: mockQueryRunner,
       });
       jest.spyOn(namedTransformer, 'setState');
+      jest.spyOn(namedTransformer, 'reprocessTransformations').mockImplementation(() => {});
       mockPanel.state.$data = namedTransformer;
 
       dataPane.bulkToggleTransformationsDisabled([1], true);
