@@ -141,6 +141,14 @@ func readServerURLSettings(iniFile *ini.File, cfg *Cfg) error {
 	if appURL[len(appURL)-1] != '/' {
 		appURL += "/"
 	}
+	// The default root_url interpolates %(protocol)s, but h2 and socket_h2 are
+	// server protocols, not URL schemes; browsers and OAuth redirects need https.
+	for _, scheme := range []Scheme{HTTP2Scheme, SocketHTTP2Scheme} {
+		if rest, ok := strings.CutPrefix(appURL, string(scheme)+"://"); ok {
+			appURL = "https://" + rest
+			break
+		}
+	}
 	cfg.AppURL = appURL
 
 	parsed, err := url.Parse(appURL)
