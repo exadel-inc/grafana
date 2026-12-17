@@ -1,7 +1,10 @@
 package sender
 
 import (
+	"encoding/pem"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -544,6 +547,32 @@ func TestExternalAMcfgToAlertmanagerConfig(t *testing.T) {
 			expectError: false,
 		},
 		{
+			name: "configuration with CA cert",
+			cfg: ExternalAMcfg{
+				URL:       "https://alertmanager.example.com:9093",
+				TLSCACert: "ca-cert-content",
+			},
+			expected: &config.AlertmanagerConfig{
+				APIVersion: config.AlertmanagerAPIVersionV2,
+				Scheme:     "https",
+				PathPrefix: "",
+				Timeout:    model.Duration(defaultTimeout),
+				ServiceDiscoveryConfigs: discovery.Configs{
+					discovery.StaticConfig{
+						{
+							Targets: []model.LabelSet{{model.AddressLabel: "alertmanager.example.com:9093"}},
+						},
+					},
+				},
+				HTTPClientConfig: common_config.HTTPClientConfig{
+					TLSConfig: common_config.TLSConfig{
+						CA: "ca-cert-content",
+					},
+				},
+			},
+			expectError: false,
+		},
+		{
 			name: "TLS client cert provided but key missing - should error",
 			cfg: ExternalAMcfg{
 				URL:           "https://alertmanager.example.com:9093",
@@ -576,4 +605,33 @@ func TestExternalAMcfgToAlertmanagerConfig(t *testing.T) {
 			require.Equal(t, tt.expected, amConfig)
 		})
 	}
+}
+
+func TestExternalAMcfgToAlertmanagerConfig_CustomCA(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(srv.Close)
+
+	caPEM := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: srv.Certificate().Raw}))
+
+	get := func(t *testing.T, cfg ExternalAMcfg) error {
+		amCfg, err := externalAMcfgToAlertmanagerConfig(cfg)
+		require.NoError(t, err)
+		client, err := common_config.NewClientFromConfig(amCfg.HTTPClientConfig, "test")
+		require.NoError(t, err)
+		resp, err := client.Get(srv.URL)
+		if err != nil {
+			return err
+		}
+		return resp.Body.Close()
+	}
+
+	t.Run("without CA cert the server certificate is rejected", func(t *testing.T) {
+		require.ErrorContains(t, get(t, ExternalAMcfg{URL: srv.URL}), "certificate")
+	})
+
+	t.Run("with CA cert the server certificate is trusted", func(t *testing.T) {
+		require.NoError(t, get(t, ExternalAMcfg{URL: srv.URL, TLSCACert: caPEM}))
+	})
 }

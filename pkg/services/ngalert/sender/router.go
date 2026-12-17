@@ -302,10 +302,16 @@ func (d *AlertsRouter) datasourceToExternalAMcfg(ds *datasources.DataSource) (Ex
 
 	insecureSkipVerify := false
 
-	var tlsAuthEnabled bool
+	var tlsAuthEnabled, tlsAuthWithCACert bool
 	if ds.JsonData != nil {
 		insecureSkipVerify = ds.JsonData.Get("tlsSkipVerify").MustBool(false)
 		tlsAuthEnabled = ds.JsonData.Get("tlsAuth").MustBool(false)
+		tlsAuthWithCACert = ds.JsonData.Get("tlsAuthWithCACert").MustBool(false)
+	}
+
+	var tlsCACert string
+	if tlsAuthWithCACert {
+		tlsCACert = d.secretService.GetDecryptedValue(context.Background(), ds.SecureJsonData, "tlsCACert", "")
 	}
 
 	var tlsClientCert, tlsClientKey string
@@ -329,6 +335,7 @@ func (d *AlertsRouter) datasourceToExternalAMcfg(ds *datasources.DataSource) (Ex
 		InsecureSkipVerify: insecureSkipVerify,
 		TLSClientCert:      tlsClientCert,
 		TLSClientKey:       tlsClientKey,
+		TLSCACert:          tlsCACert,
 	}, nil
 }
 
