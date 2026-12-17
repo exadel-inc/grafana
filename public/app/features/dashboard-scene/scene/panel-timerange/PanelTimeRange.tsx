@@ -156,9 +156,10 @@ export class PanelTimeRange extends SceneTimeRangeTransformerBase<PanelTimeRange
     if (timeFrom) {
       const timeFromInterpolated = sceneGraph.interpolate(this, this.state.timeFrom);
       const timeFromInfo = rangeUtil.describeTextRange(timeFromInterpolated);
+      const invalidTimeFromInfo = `invalid time override: failed to parse relative time "${timeFromInterpolated}"`;
 
       if (timeFromInfo.invalid) {
-        newTimeData.timeInfo = 'invalid time override';
+        newTimeData.timeInfo = invalidTimeFromInfo;
         return newTimeData;
       }
 
@@ -166,11 +167,15 @@ export class PanelTimeRange extends SceneTimeRangeTransformerBase<PanelTimeRange
       if (rangeUtil.isRelativeTimeRange(parentTimeRange.raw)) {
         const timezone = this.getTimeZone();
         const fiscalYearStartMonth = this.getFiscalYearStartMonth();
-        newTimeData.timeRange = {
-          from: dateMath.toDateTime(timeFromInfo.from, { timezone, fiscalYearStartMonth })!,
-          to: dateMath.toDateTime(timeFromInfo.to, { timezone, fiscalYearStartMonth })!,
-          raw: { from: timeFromInfo.from, to: timeFromInfo.to },
-        };
+        const from = dateMath.toDateTime(timeFromInfo.from, { timezone, fiscalYearStartMonth });
+        const to = dateMath.toDateTime(timeFromInfo.to, { timezone, fiscalYearStartMonth });
+
+        if (!from || !to) {
+          newTimeData.timeInfo = invalidTimeFromInfo;
+          return newTimeData;
+        }
+
+        newTimeData.timeRange = { from, to, raw: { from: timeFromInfo.from, to: timeFromInfo.to } };
         infoBlocks.push(timeFromInfo.display);
       }
     }

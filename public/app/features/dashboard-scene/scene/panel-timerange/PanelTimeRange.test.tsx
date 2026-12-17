@@ -158,6 +158,16 @@ describe('PanelTimeRange', () => {
     expect(panelTime.state.value.to.format('Z')).toBe('+00:00'); // UTC
   });
 
+  it('should report an unparsable relative time as an invalid time override', () => {
+    const panelTime = new PanelTimeRange({ timeFrom: '604800s' });
+
+    buildAndActivateSceneFor(panelTime);
+
+    expect(panelTime.state.timeInfo).toBe('invalid time override: failed to parse relative time "604800s"');
+    expect(panelTime.state.value.from).toBeDefined();
+    expect(panelTime.state.from).toBe('now-6h');
+  });
+
   it('should handle invalid time reference in timeShift with relative time range', () => {
     const panelTime = new PanelTimeRange({ timeShift: 'now-1d' });
 

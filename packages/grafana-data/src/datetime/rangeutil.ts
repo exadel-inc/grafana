@@ -412,7 +412,8 @@ export function describeTextRange(expr: string): TimeOption {
   }
 
   const parts = /^now([-+])(\d+)(f[Qy]|[yMwdhmsQ])/.exec(expr);
-  if (parts) {
+  // The regex is looser than the parser, so also require the parser to accept the expression.
+  if (parts && dateMath.isValid(expr)) {
     const unit = parts[3];
     const amount = parseInt(parts[2], 10);
     const span = spans[unit];

@@ -1,3 +1,4 @@
+import { rangeUtil } from '@grafana/data';
 import { t, Trans } from '@grafana/i18n';
 import {
   type SceneComponentProps,
@@ -118,6 +119,7 @@ export class PanelTimeRangeDrawer extends SceneObjectBase<PanelTimeRangeDrawerSt
   static Component = ({ model }: SceneComponentProps<PanelTimeRangeDrawer>) => {
     const { timeFrom, timeShift, compareWith, compareColorMode, hideTimeOverride, panelRef } = model.useState();
     const supportsComparisonDelta = PLUGINS_WITH_COMPARISON_DELTA.has(panelRef.resolve().state.pluginId);
+    const timeFromInvalid = !!timeFrom && !rangeUtil.isValidTimeSpan(timeFrom);
 
     const timeOptions = getQuickOptions()
       .filter((o) => {
@@ -152,6 +154,8 @@ export class PanelTimeRangeDrawer extends SceneObjectBase<PanelTimeRangeDrawerSt
               'dashboard.panel.time-range-settings.time-from-description',
               'Overrides the dashboard time range. Use one of the preset values or enter a custom value like 5m or 2h.'
             )}
+            invalid={timeFromInvalid}
+            error={t('dashboard.panel.time-range-settings.time-from-invalid', 'Not a valid timespan')}
           >
             <Stack>
               <Combobox
@@ -217,7 +221,7 @@ export class PanelTimeRangeDrawer extends SceneObjectBase<PanelTimeRangeDrawerSt
 
           <Box paddingTop={3}>
             <Stack>
-              <Button variant="primary" onClick={model.onApply}>
+              <Button variant="primary" onClick={model.onApply} disabled={timeFromInvalid}>
                 <Trans i18nKey="common.apply">Apply</Trans>
               </Button>
               <Button variant="secondary" onClick={model.onClose}>
