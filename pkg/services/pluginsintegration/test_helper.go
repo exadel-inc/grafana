@@ -69,7 +69,7 @@ func CreateIntegrationTestCtx(t *testing.T, cfg *setting.Cfg, coreRegistry *core
 	require.NoError(t, err)
 
 	return &IntegrationTestCtx{
-		PluginClient:   client.ProvideService(reg),
+		PluginClient:   client.ProvideService(reg, nil),
 		PluginStore:    ps,
 		PluginRegistry: reg,
 	}

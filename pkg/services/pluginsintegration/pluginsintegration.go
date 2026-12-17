@@ -1,7 +1,10 @@
 package pluginsintegration
 
 import (
+	"context"
+
 	"github.com/google/wire"
+	"github.com/open-feature/go-sdk/openfeature"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 	"github.com/prometheus/client_golang/prometheus"
@@ -182,7 +185,9 @@ func NewMiddlewareHandler(
 	tracer tracing.Tracer, cachingServiceClient *caching.CachingServiceClient, features featuremgmt.FeatureToggles,
 	promRegisterer prometheus.Registerer, registry registry.Service,
 ) (*backend.MiddlewareHandler, error) {
-	c := client.ProvideService(pluginRegistry)
+	c := client.ProvideService(pluginRegistry, func(ctx context.Context) bool {
+		return openfeature.NewDefaultClient().Boolean(ctx, featuremgmt.FlagPluginsStripAcceptEncoding, false, openfeature.TransactionContext(ctx))
+	})
 	middlewares := CreateMiddlewares(cfg, oAuthTokenService, tracer, cachingServiceClient, features, promRegisterer, registry)
 	return backend.HandlerFromMiddlewares(c, middlewares...)
 }
