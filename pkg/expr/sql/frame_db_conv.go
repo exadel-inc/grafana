@@ -130,10 +130,6 @@ func MySQLColToFieldType(col *mysql.Column) (data.FieldType, error) {
 		fT = data.FieldTypeFloat32
 	case types.Float64:
 		fT = data.FieldTypeFloat64
-	case types.Timestamp:
-		fT = data.FieldTypeTime
-	case types.Datetime:
-		fT = data.FieldTypeTime
 	case types.Boolean:
 		fT = data.FieldTypeBool
 	case types.JSON:
@@ -144,6 +140,8 @@ func MySQLColToFieldType(col *mysql.Column) (data.FieldType, error) {
 			fT = data.FieldTypeFloat64
 		case types.IsText(col.Type):
 			fT = data.FieldTypeString
+		case types.IsTime(col.Type):
+			fT = data.FieldTypeTime
 		default:
 			return fT, fmt.Errorf("unsupported type for column %s of type %v", col.Name, col.Type)
 		}
