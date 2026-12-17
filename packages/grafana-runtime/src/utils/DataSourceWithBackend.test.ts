@@ -618,6 +618,38 @@ describe('DataSourceWithBackend', () => {
     });
   });
 
+  test('returns a query error when the response body cannot be parsed', async () => {
+    const { ds } = createMockDatasource();
+    jest
+      .spyOn(backendSrv, 'fetch')
+      .mockReturnValueOnce(throwError(() => new SyntaxError('Unexpected end of JSON input')));
+
+    const response = await firstValueFrom(ds.query(chunkedRequest));
+
+    expect(response).toEqual({
+      data: [],
+      state: 'Error',
+      error: expect.objectContaining({ message: 'Unexpected end of JSON input' }),
+      errors: [expect.objectContaining({ message: 'Unexpected end of JSON input' })],
+    });
+  });
+
+  test('keeps mapping HTTP errors through the response parser', async () => {
+    const { ds } = createMockDatasource();
+    jest.spyOn(backendSrv, 'fetch').mockReturnValueOnce(
+      throwError(() => ({
+        status: 500,
+        statusText: 'Internal Server Error',
+        data: { results: { A: { error: 'boom', status: 500 } } },
+      }))
+    );
+
+    const response = await firstValueFrom(ds.query(chunkedRequest));
+
+    expect(response.state).toBe('Error');
+    expect(response.error).toMatchObject({ refId: 'A', message: 'boom', status: 500 });
+  });
+
   describe('callHealthCheck', () => {
     beforeEach(() => {
       mockGetObjectValue.mockImplementation((key, defaultValue) =>
