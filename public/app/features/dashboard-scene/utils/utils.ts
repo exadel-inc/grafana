@@ -115,9 +115,14 @@ export function getMultiVariableValues(variable: MultiValueVariable | CustomVari
     };
   }
 
+  const values = Array.isArray(value) ? value : [value];
+  const texts = Array.isArray(text) ? text : [text];
+
+  // When the value is restored from the URL, state.text can still hold the raw value,
+  // so prefer the label of the matching option.
   return {
-    values: Array.isArray(value) ? value : [value],
-    texts: Array.isArray(text) ? text : [text],
+    values,
+    texts: values.map((v, i) => options.find((o) => o.value === v)?.label ?? texts[i]),
   };
 }
 

@@ -3,6 +3,7 @@ import { setPluginImportUtils } from '@grafana/runtime';
 import {
   VizPanel,
   ConstantVariable,
+  CustomVariable,
   SceneGridLayout,
   SceneFlexItem,
   SceneFlexLayout,
@@ -28,6 +29,7 @@ import {
   hasLibraryPanelsInV1Dashboard,
   getLayoutForObject,
   forceRenderChildren,
+  getMultiVariableValues,
 } from './utils';
 
 setPluginImportUtils({
@@ -36,6 +38,30 @@ setPluginImportUtils({
 });
 
 describe('utils', () => {
+  describe('getMultiVariableValues', () => {
+    it('resolves texts from option labels when state text holds the raw value', () => {
+      const variable = new CustomVariable({
+        name: 'eq',
+        query: 'HLB01 (15000014) : 100202, Other : 100203',
+        value: ['100202'],
+        text: ['100202'],
+        isMulti: true,
+        options: [
+          { label: 'HLB01 (15000014)', value: '100202' },
+          { label: 'Other', value: '100203' },
+        ],
+      });
+
+      expect(getMultiVariableValues(variable)).toEqual({ values: ['100202'], texts: ['HLB01 (15000014)'] });
+    });
+
+    it('falls back to state text when the value is not among the options', () => {
+      const variable = new CustomVariable({ name: 'eq', value: 'custom', text: 'Custom text', options: [] });
+
+      expect(getMultiVariableValues(variable)).toEqual({ values: ['custom'], texts: ['Custom text'] });
+    });
+  });
+
   describe('forceRenderChildren', () => {
     function buildPanelWithTimeOverride() {
       const panelTimeRange = new PanelTimeRange({ timeFrom: '2h' });
