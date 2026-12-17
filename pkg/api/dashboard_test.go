@@ -481,7 +481,7 @@ func TestHTTPServer_GetDashboardVersions_AccessControl(t *testing.T) {
 		server := setup()
 
 		permissions := []accesscontrol.Permission{
-			{Action: dashboards.ActionDashboardsWrite, Scope: "dashboards:uid:1"},
+			{Action: dashboards.ActionDashboardsRead, Scope: "dashboards:uid:1"},
 		}
 
 		res, err := getVersions(server, permissions)
@@ -527,7 +527,7 @@ func TestHTTPServer_DashboardVersions_Errors(t *testing.T) {
 			})
 
 			permissions := []accesscontrol.Permission{
-				{Action: dashboards.ActionDashboardsWrite, Scope: "dashboards:uid:1"},
+				{Action: dashboards.ActionDashboardsRead, Scope: "dashboards:uid:1"},
 			}
 			res, err := server.Send(webtest.RequestWithSignedInUser(server.NewGetRequest(tt.path), userWithPermissions(1, permissions)))
 			require.NoError(t, err)
