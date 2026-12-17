@@ -15,7 +15,7 @@ import { type MaplibreConfig, maplibreLayers } from './maplibre';
 
 const [maplibreLayer] = maplibreLayers;
 
-const DEFAULT_STYLE_URL = 'https://tiles.stadiamaps.com/styles/alidade_smooth.json';
+const DEFAULT_STYLE_URL = 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
 
 const map = {} as OpenLayersMap;
 const eventBus = {} as EventBus;

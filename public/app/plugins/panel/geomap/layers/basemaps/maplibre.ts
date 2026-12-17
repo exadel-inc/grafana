@@ -12,7 +12,7 @@ export interface MaplibreConfig {
   accessToken?: string;
 }
 
-const sampleURL = 'https://tiles.stadiamaps.com/styles/alidade_smooth.json';
+const sampleURL = 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
 
 const defaultMaplibreConfig: MaplibreConfig = {
   url: sampleURL,
