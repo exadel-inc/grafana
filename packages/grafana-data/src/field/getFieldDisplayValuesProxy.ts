@@ -1,6 +1,7 @@
 import { toNumber } from 'lodash';
 
 import { fieldReducers, reduceField } from '../transformations/fieldReducer';
+import { type Labels } from '../types/data';
 import { type DataFrame } from '../types/dataFrame';
 import { type DisplayValue } from '../types/displayValue';
 import { type TimeZone } from '../types/time';
@@ -21,11 +22,11 @@ import { getDisplayProcessor } from './displayProcessor';
  */
 export function getFieldDisplayValuesProxy(
   options: { frame: DataFrame; timeZone?: TimeZone } & ({ rowIndex: number } | { reducer: string })
-): Record<string, DisplayValue> {
+): Record<string, DisplayValue & { labels?: Labels }> {
   return new Proxy(
     {},
     {
-      get: (obj, key): DisplayValue | undefined | (() => string) => {
+      get: (obj, key): (DisplayValue & { labels?: Labels }) | undefined | (() => string) => {
         if (key === Symbol.toPrimitive) {
           return () => '';
         }
@@ -62,7 +63,7 @@ export function getFieldDisplayValuesProxy(
         // Reducers like count return how many values there are, not a value in the field's unit.
         const keepsUnit = !reduced || fieldReducers.getIfExists(options.reducer)?.preservesUnits !== false;
         const displayProcessor = (keepsUnit ? field.display : undefined) ?? getDisplayProcessor();
-        const disp = displayProcessor(raw);
+        const disp = { ...displayProcessor(raw), labels: field.labels };
         disp.toString = () => formattedValueToString(disp);
         return disp;
       },
