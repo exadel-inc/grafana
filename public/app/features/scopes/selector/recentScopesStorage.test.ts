@@ -1,15 +1,18 @@
 import { type Scope, type Store } from '@grafana/data';
 
+import { config } from '@grafana/runtime';
+
 import {
   RECENT_SCOPES_CHANGED_EVENT,
   RECENT_SCOPES_MAX,
+  getRecentScopesKey,
   readStoredRecentScopes,
   writeRecentScope,
   type StoredRecentScopeSet,
 } from './recentScopesStorage';
 
 jest.mock('@grafana/runtime', () => ({
-  config: { buildInfo: { version: '10.0.0' } },
+  config: { buildInfo: { version: '10.0.0' }, bootData: { user: { orgId: 1, id: 2 } } },
 }));
 
 const mockStore = {
@@ -23,6 +26,28 @@ function makeScope(name: string, defaultPath?: string[]): Scope {
     spec: { title: name, filters: [], ...(defaultPath ? { defaultPath } : {}) },
   };
 }
+
+describe('getRecentScopesKey', () => {
+  afterEach(() => {
+    config.bootData.user.orgId = 1;
+    config.bootData.user.id = 2;
+  });
+
+  it('scopes the key to the signed-in user and org', () => {
+    expect(getRecentScopesKey()).toBe('grafana.scopes.recent.1.2');
+  });
+
+  it('does not read recent scopes written by another user', () => {
+    writeRecentScope(mockStore, [makeScope('scope-a')]);
+    const userAKey = (mockStore.set as jest.Mock).mock.calls[0][0];
+
+    config.bootData.user.id = 3;
+    readStoredRecentScopes(mockStore);
+
+    expect(mockStore.get).toHaveBeenLastCalledWith('grafana.scopes.recent.1.3');
+    expect(userAKey).toBe('grafana.scopes.recent.1.2');
+  });
+});
 
 describe('readStoredRecentScopes', () => {
   beforeEach(() => {

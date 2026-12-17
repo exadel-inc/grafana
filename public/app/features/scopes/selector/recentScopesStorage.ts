@@ -1,9 +1,15 @@
 import { type Scope, type Store } from '@grafana/data';
 import { config } from '@grafana/runtime';
 
-export const RECENT_SCOPES_KEY = 'grafana.scopes.recent';
+const RECENT_SCOPES_KEY_PREFIX = 'grafana.scopes.recent';
 export const RECENT_SCOPES_CHANGED_EVENT = 'grafana.scopes.recent-changed';
 export const RECENT_SCOPES_MAX = 4;
+
+// localStorage survives sign-out, so each user and org gets its own key.
+export function getRecentScopesKey(): string {
+  const { orgId, id } = config.bootData.user;
+  return `${RECENT_SCOPES_KEY_PREFIX}.${orgId}.${id}`;
+}
 
 export interface StoredRecentScopeSet {
   scopeIds: string[];
@@ -14,7 +20,7 @@ export interface StoredRecentScopeSet {
 export function readStoredRecentScopes(store: Store): StoredRecentScopeSet[] {
   let parsed: unknown;
   try {
-    const content = store.get(RECENT_SCOPES_KEY);
+    const content = store.get(getRecentScopesKey());
     parsed = JSON.parse(content || '[]');
   } catch {
     return [];
@@ -70,13 +76,14 @@ export function writeRecentScope(store: Store, scopes: Scope[], scopeNodeId?: st
   const current = readStoredRecentScopes(store).filter((e) => [...e.scopeIds].sort().join(',') !== fingerprint);
   const updated = [entry, ...current].slice(0, RECENT_SCOPES_MAX);
 
+  const key = getRecentScopesKey();
   try {
-    store.set(RECENT_SCOPES_KEY, JSON.stringify(updated), { throwOnFailure: true });
+    store.set(key, JSON.stringify(updated), { throwOnFailure: true });
   } catch (e) {
     if (e instanceof DOMException && e.name === 'QuotaExceededError' && updated.length > 1) {
       // Retry once with the oldest entry dropped to reclaim space
       try {
-        store.set(RECENT_SCOPES_KEY, JSON.stringify(updated.slice(0, -1)), { throwOnFailure: true });
+        store.set(key, JSON.stringify(updated.slice(0, -1)), { throwOnFailure: true });
       } catch {
         return;
       }
