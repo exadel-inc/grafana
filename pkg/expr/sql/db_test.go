@@ -268,6 +268,30 @@ func TestQueryFramesDateTimeSelect(t *testing.T) {
 	}
 }
 
+func TestQueryFramesDateFunctionResults(t *testing.T) {
+	frame := &data.Frame{RefID: "A", Name: "A", Fields: []*data.Field{data.NewField("time", nil, []time.Time{time.Date(2025, 1, 2, 3, 4, 5, 0, time.UTC)})}}
+	tests := map[string]time.Time{
+		"DATE_ADD(time, INTERVAL 1 HOUR)": time.Date(2025, 1, 2, 4, 4, 5, 0, time.UTC),
+		"DATE_SUB(time, INTERVAL 1 HOUR)": time.Date(2025, 1, 2, 2, 4, 5, 0, time.UTC),
+		"TIMESTAMPADD(HOUR, 1, time)":     time.Date(2025, 1, 2, 4, 4, 5, 0, time.UTC),
+		"FROM_UNIXTIME(1735787045)":       time.Date(2025, 1, 2, 3, 4, 5, 0, time.UTC),
+		"CAST(time AS DATETIME(3))":       time.Date(2025, 1, 2, 3, 4, 5, 0, time.UTC),
+		"CAST(time AS DATE)":              time.Date(2025, 1, 2, 0, 0, 0, 0, time.UTC),
+		"LAST_DAY(time)":                  time.Date(2025, 1, 31, 0, 0, 0, 0, time.UTC),
+	}
+	for expr, want := range tests {
+		t.Run(expr, func(t *testing.T) {
+			f, err := (&DB{}).QueryFrames(t.Context(), &testTracer{}, "a", "SELECT "+expr+" AS t FROM A", []*data.Frame{frame})
+			require.NoError(t, err)
+			require.Len(t, f.Fields, 1)
+			require.Contains(t, []data.FieldType{data.FieldTypeTime, data.FieldTypeNullableTime}, f.Fields[0].Type())
+			got, ok := f.Fields[0].ConcreteAt(0)
+			require.True(t, ok)
+			require.True(t, want.Equal(got.(time.Time)), "want %v, got %v", want, got)
+		})
+	}
+}
+
 func TestQueryFramesTimeLocation(t *testing.T) {
 	instants := []time.Time{time.Unix(1700000000, 0), time.Unix(1700000015, 0), time.Unix(1700000030, 0)}
 	inZone := func(loc *time.Location) []time.Time {
