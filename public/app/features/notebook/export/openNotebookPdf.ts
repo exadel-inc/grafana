@@ -67,7 +67,7 @@ function buildRenderUrl(uid: string, timeRange: NotebookPdfTimeRange): string {
   });
 }
 
-/** Same resolution as `getRenderTimeZone` in ShareLinkTab, duplicated rather than exported. */
+/** Same resolution as `getRenderTimeZone` in dashboard-scene's getDashboardUrl, duplicated rather than imported. */
 function resolveRenderTimeZone(timeZone: string): string {
   if (timeZone === 'utc') {
     return 'UTC';
