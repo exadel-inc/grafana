@@ -31,6 +31,8 @@ func NewLegacySQL(db legacysql.LegacyDatabaseProvider) *LegacySQL {
 // NOTE: this does not support paging -- lets check if that will be a problem in cloud
 func (s *LegacySQL) getDashboardStars(ctx context.Context, orgId int64, user string) ([]dashboardStars, int64, error) {
 	var max sql.NullString
+	// star.updated is nullable (e.g. rows written by older versions or manual backfills)
+	var scannedUpdated sql.NullTime
 	sql, err := s.db(ctx)
 	if err != nil {
 		return nil, 0, err
@@ -62,10 +64,11 @@ func (s *LegacySQL) getDashboardStars(ctx context.Context, orgId int64, user str
 	var updated time.Time
 
 	for rows.Next() {
-		err := rows.Scan(&orgID, &userUID, &dashboardUID, &updated)
+		err := rows.Scan(&orgID, &userUID, &dashboardUID, &scannedUpdated)
 		if err != nil {
 			return nil, 0, err
 		}
+		updated = scannedUpdated.Time
 
 		if orgID != current.OrgID || userUID != current.UserUID {
 			if current.UserUID != "" {
