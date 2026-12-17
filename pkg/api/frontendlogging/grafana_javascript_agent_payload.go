@@ -5,14 +5,12 @@ as soon as we can use agent as a dependency this can be refactored
 package frontendlogging
 
 import (
-	"encoding/hex"
 	"fmt"
 	"sort"
 	"strings"
 	"time"
 
 	om "github.com/wk8/go-ordered-map"
-	"go.opentelemetry.io/collector/pdata/pcommon"
 	"go.opentelemetry.io/collector/pdata/ptrace"
 )
 
@@ -162,55 +160,6 @@ func (t *Traces) UnmarshalJSON(b []byte) error {
 func (t Traces) MarshalJSON() ([]byte, error) {
 	marshaler := ptrace.JSONMarshaler{}
 	return marshaler.MarshalTraces(t.Traces)
-}
-
-// SpanSlice unpacks Traces entity into a slice of Spans.
-func (t Traces) SpanSlice() []ptrace.Span {
-	spans := make([]ptrace.Span, 0)
-	rss := t.ResourceSpans()
-	for i := 0; i < rss.Len(); i++ {
-		rs := rss.At(i)
-		ilss := rs.ScopeSpans()
-		for j := 0; j < ilss.Len(); j++ {
-			s := ilss.At(j).Spans()
-			for si := 0; si < s.Len(); si++ {
-				spans = append(spans, s.At(si))
-			}
-		}
-	}
-	return spans
-}
-
-// SpanToKeyVal returns KeyVal representation of a Span.
-func SpanToKeyVal(s ptrace.Span) *KeyVal {
-	traceID := s.TraceID()
-	traceIDHex := hex.EncodeToString(traceID[:])
-
-	spanID := s.SpanID()
-	spanIDHex := hex.EncodeToString(spanID[:])
-
-	parentSpanID := s.ParentSpanID()
-	parentSpanIDHex := hex.EncodeToString(parentSpanID[:])
-
-	kv := NewKeyVal()
-	if s.StartTimestamp() > 0 {
-		KeyValAdd(kv, "timestamp", s.StartTimestamp().AsTime().String())
-	}
-	if s.EndTimestamp() > 0 {
-		KeyValAdd(kv, "end_timestamp", s.StartTimestamp().AsTime().String())
-	}
-	KeyValAdd(kv, "kind", "span")
-	KeyValAdd(kv, "traceID", traceIDHex)
-	KeyValAdd(kv, "spanID", spanIDHex)
-	KeyValAdd(kv, "span_kind", s.Kind().String())
-	KeyValAdd(kv, "name", s.Name())
-	KeyValAdd(kv, "parent_spanID", parentSpanIDHex)
-	s.Attributes().Range(func(k string, v pcommon.Value) bool {
-		KeyValAdd(kv, "attr_"+k, fmt.Sprintf("%v", v))
-		return true
-	})
-
-	return kv
 }
 
 // LogLevel is log level enum for incoming app logs
