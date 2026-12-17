@@ -393,7 +393,14 @@ class DataSourceWithBackend<
               // createBackendRequest) into a silent empty success. Those errors are left to reach the
               // subscriber, where runRequest turns them into a query error.
               catchError((err) => {
-                return of(toDataQueryResponse(err));
+                if (err?.status) {
+                  return of(toDataQueryResponse(err));
+                }
+                // No HTTP status means the request succeeded but the body could not be read, e.g. a response
+                // larger than the browser's maximum string length makes response.json() reject.
+                // toDataQueryResponse would turn that into an empty successful response.
+                const error = toDataQueryError(err);
+                return of<DataQueryResponse>({ data: [], error, errors: [error], state: LoadingState.Error });
               })
             );
 
