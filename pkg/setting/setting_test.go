@@ -471,6 +471,8 @@ func TestParseAppURLAndSubURL(t *testing.T) {
 		{rootURL: "http://localhost:3000", expectedAppURL: "http://localhost:3000/"},
 		{rootURL: "http://localhost:3000/grafana", expectedAppURL: "http://localhost:3000/grafana/", expectedAppSubURL: "/grafana"},
 		{rootURL: "http://localhost:3000/grafana/", expectedAppURL: "http://localhost:3000/grafana/", expectedAppSubURL: "/grafana"},
+		{rootURL: "h2://localhost:3000/", expectedAppURL: "https://localhost:3000/"},
+		{rootURL: "socket_h2://localhost:3000/grafana", expectedAppURL: "https://localhost:3000/grafana/", expectedAppSubURL: "/grafana"},
 	}
 
 	for _, tc := range testCases {
