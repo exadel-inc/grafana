@@ -5,6 +5,7 @@ import {
   convertRawToRange,
   describeInterval,
   describeTextRange,
+  isValidTimeSpan,
   describeTimeRange,
   isRelativeTimeRange,
   relativeToTimeRange,
@@ -473,6 +474,12 @@ describe('Range Utils', () => {
       expect(info.display).toBe('Next 3 hours');
       expect(info.from).toBe('now');
       expect(info.to).toBe('now+3h');
+    });
+
+    it('should mark an expression the parser rejects as invalid', () => {
+      const info = describeTextRange('604800s');
+      expect(info.invalid).toBe(true);
+      expect(isValidTimeSpan('604800s')).toBe(false);
     });
 
     it('should handle now/d', () => {
