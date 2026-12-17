@@ -38,9 +38,29 @@ jobs:
             exit 1
           fi
 
+  # golangci-lint over the whole repository in one process exhausts a standard
+  # runner's 16 GB (the runner is shut down mid-run), so the targets are split
+  # into groups of similar size. Together the groups cover every workspace
+  # module without a .nolint marker, which is what go-lint.yml lints.
   lint-go:
+    name: lint-go (${{ matrix.group }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        group:
+          - apps-modules
+          - pkg-modules
+          - services-a-l
+          - services-m-z
+          - registry
+          - storage
+          - rest
+    env:
+      GROUP: ${{ matrix.group }}
+      # Collect garbage harder before the runner runs out of memory.
+      GOMEMLIMIT: 12GiB
     steps:
       - uses: actions/checkout@v5
         with:
@@ -51,10 +71,44 @@ jobs:
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a
         with:
           version: v2.14.0
-          args: >-
-            --verbose
-            $(go list -m -f '{{.Dir}}' | xargs -I{} sh -c 'test ! -f {}/.nolint && echo {}/...')
           install-mode: binary
+          install-only: true
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/golangci-lint
+          key: golangci-lint-${{ matrix.group }}-${{ hashFiles('**/go.sum', '.golangci.yml') }}
+          restore-keys: golangci-lint-${{ matrix.group }}-
+      - name: Lint the group
+        run: |
+          set -euo pipefail
+          root="$PWD"
+          # Workspace modules that are linted: every one without a .nolint marker.
+          module_dirs() {
+            go list -m -f '{{.Dir}}' | while read -r dir; do
+              [ -f "$dir/.nolint" ] || echo "$dir"
+            done
+          }
+          # In workspace mode `./...` also matches the packages of nested
+          # modules, which the module groups lint, so keep only the packages
+          # that belong to the root module.
+          root_module="$(go list -m -f '{{if eq .Dir "'"$root"'"}}{{.Path}}{{end}}')"
+          root_packages() {
+            go list -f '{{if and .Module (eq .Module.Path "'"$root_module"'")}}{{.ImportPath}}{{end}}' ./...
+          }
+          case "$GROUP" in
+            apps-modules) mapfile -t targets < <(module_dirs | grep "^$root/apps/" | sed 's|$|/...|') ;;
+            pkg-modules)  mapfile -t targets < <(module_dirs | grep -v "^$root$" | grep -v "^$root/apps/" | sed 's|$|/...|') ;;
+            services-a-l) mapfile -t targets < <(root_packages | grep -E '/pkg/services/[a-l]') ;;
+            services-m-z) mapfile -t targets < <(root_packages | grep -E '/pkg/services/[m-z]') ;;
+            registry)     mapfile -t targets < <(root_packages | grep -E '/pkg/registry(/|$)') ;;
+            storage)      mapfile -t targets < <(root_packages | grep -E '/pkg/storage(/|$)') ;;
+            rest)         mapfile -t targets < <(root_packages | grep -vE '/pkg/(services/[a-z]|registry|storage)(/|$)') ;;
+            *) echo "unknown group: $GROUP"; exit 1 ;;
+          esac
+          # golangci-lint with no arguments lints the whole tree, the very run being split.
+          [ "${#targets[@]}" -gt 0 ] || { echo "no lint targets for group $GROUP"; exit 1; }
+          echo "linting ${#targets[@]} targets"
+          golangci-lint run --verbose --concurrency 3 "${targets[@]}"
 
   unit-tests:
     runs-on: ubuntu-latest
