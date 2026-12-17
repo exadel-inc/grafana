@@ -38,6 +38,8 @@ type SQLCommand struct {
 	outputLimit int64
 	timeout     time.Duration
 	logger      log.Logger
+
+	hidden bool
 }
 
 // NewSQLCommand creates a new SQLCommand.
@@ -96,7 +98,12 @@ func UnmarshalSQLCommand(ctx context.Context, rn *rawNode, cfg *setting.Cfg) (*S
 	formatRaw := rn.Query["format"]
 	format, _ := formatRaw.(string)
 
-	return NewSQLCommand(ctx, sqlLogger, rn.RefID, format, expression, cfg.SQLExpressionCellLimit, cfg.SQLExpressionOutputCellLimit, cfg.SQLExpressionTimeout)
+	cmd, err := NewSQLCommand(ctx, sqlLogger, rn.RefID, format, expression, cfg.SQLExpressionCellLimit, cfg.SQLExpressionOutputCellLimit, cfg.SQLExpressionTimeout)
+	if err != nil {
+		return nil, err
+	}
+	cmd.hidden, _ = rn.Query["hide"].(bool)
+	return cmd, nil
 }
 
 // NeedsVars returns the variable names (refIds) that are dependencies
