@@ -23,6 +23,8 @@ import (
 	"github.com/grafana/grafana/apps/provisioning/pkg/connection"
 	appcontroller "github.com/grafana/grafana/apps/provisioning/pkg/controller"
 	"github.com/grafana/grafana/pkg/apimachinery/identity"
+	"github.com/grafana/grafana/pkg/infra/log"
+	"github.com/grafana/grafana/pkg/infra/log/slogadapter"
 	"github.com/grafana/grafana/pkg/infra/tracing"
 	"github.com/grafana/grafana/pkg/registry/apis/provisioning/informer"
 	"github.com/grafana/grafana/pkg/registry/apis/provisioning/usage"
@@ -94,7 +96,7 @@ func NewConnectionController(
 		healthChecker:     healthChecker,
 		connectionFactory: connectionFactory,
 		tokenMetrics:      registerConnectionTokenMetrics(registry),
-		logger:            logging.DefaultLogger.With("logger", connectionLoggerName),
+		logger:            logging.NewSLogLogger(slogadapter.New(log.New(connectionLoggerName))),
 		resyncInterval:    resyncInterval,
 		drainTimeout:      drainTimeout,
 	}
