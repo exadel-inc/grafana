@@ -1,5 +1,6 @@
-import { type UrlQueryMap, urlUtil } from '@grafana/data';
+import { dateTime, type UrlQueryMap, urlUtil } from '@grafana/data';
 import { config, locationSearchToObject } from '@grafana/runtime';
+import { type TimeZone } from '@grafana/schema';
 
 export interface DashboardUrlOptions {
   uid?: string;
@@ -81,4 +82,29 @@ export function getDashboardUrl(options: DashboardUrlOptions) {
   }
 
   return relativeUrl;
+}
+
+/** Resolves the dashboard time zone to one the image renderer understands, e.g. `browser` to the browser's IANA zone. */
+export function getRenderTimeZone(timeZone: TimeZone): string {
+  const utcOffset = 'UTC' + encodeURIComponent(dateTime().format('Z'));
+
+  if (timeZone === 'utc') {
+    return 'UTC';
+  }
+
+  if (timeZone === 'browser') {
+    if (!window.Intl) {
+      return utcOffset;
+    }
+
+    const dateFormat = window.Intl.DateTimeFormat();
+    const options = dateFormat.resolvedOptions();
+    if (!options.timeZone) {
+      return utcOffset;
+    }
+
+    return options.timeZone;
+  }
+
+  return timeZone;
 }

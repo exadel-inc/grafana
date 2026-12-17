@@ -1,6 +1,7 @@
 import { of } from 'rxjs';
 
 import { config, getBackendSrv } from '@grafana/runtime';
+import { SceneTimeRange } from '@grafana/scenes';
 import { getDashboardUrl } from 'app/features/dashboard-scene/utils/getDashboardUrl';
 
 import { type DashboardScene } from '../../scene/DashboardScene';
@@ -21,6 +22,7 @@ jest.mock('@grafana/runtime', () => ({
 }));
 
 jest.mock('app/features/dashboard-scene/utils/getDashboardUrl', () => ({
+  ...jest.requireActual('app/features/dashboard-scene/utils/getDashboardUrl'),
   getDashboardUrl: jest
     .fn()
     .mockImplementation(
@@ -80,8 +82,9 @@ describe('Dashboard Export Image Utils', () => {
       const dashboard = {
         state: {
           uid: 'test-uid',
+          $timeRange: new SceneTimeRange({ timeZone: 'utc' }),
         },
-      } as DashboardScene;
+      } as unknown as DashboardScene;
 
       for (const testCase of testCases) {
         testCase.setup();
@@ -108,8 +111,9 @@ describe('Dashboard Export Image Utils', () => {
       const dashboard = {
         state: {
           uid: 'test-uid',
+          $timeRange: new SceneTimeRange({ timeZone: 'utc' }),
         },
-      } as DashboardScene;
+      } as unknown as DashboardScene;
 
       const result = await generateDashboardImage({ dashboard, scale: 2 });
 
@@ -136,6 +140,7 @@ describe('Dashboard Export Image Utils', () => {
           orgId: '1',
           fullPageImage: true,
         },
+        timeZone: 'UTC',
       });
     });
 
@@ -156,8 +161,9 @@ describe('Dashboard Export Image Utils', () => {
       const dashboard = {
         state: {
           uid: 'test-uid',
+          $timeRange: new SceneTimeRange({ timeZone: 'utc' }),
         },
-      } as DashboardScene;
+      } as unknown as DashboardScene;
 
       const result = await generateDashboardImage({ dashboard, scale: 1 });
 
@@ -176,7 +182,27 @@ describe('Dashboard Export Image Utils', () => {
           orgId: '1',
           fullPageImage: true,
         },
+        timeZone: 'UTC',
       });
+    });
+
+    it('should pass the resolved browser time zone to the renderer', async () => {
+      config.rendererAvailable = true;
+      (getBackendSrv as jest.Mock).mockReturnValue({
+        fetch: jest.fn().mockReturnValue(of({ ok: true, data: new Blob(['test']) })),
+      });
+      const browserTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+      const dashboard = {
+        state: {
+          uid: 'test-uid',
+          $timeRange: new SceneTimeRange({ timeZone: 'browser' }),
+        },
+      } as unknown as DashboardScene;
+
+      await generateDashboardImage({ dashboard });
+
+      expect(getDashboardUrl).toHaveBeenLastCalledWith(expect.objectContaining({ timeZone: browserTimeZone }));
     });
   });
 });
