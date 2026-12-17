@@ -1530,3 +1530,70 @@ func TestIsDashboardV2(t *testing.T) {
 		})
 	}
 }
+
+func TestSanitizeDataRemovesGraphiteTargets(t *testing.T) {
+	newTarget := func() map[string]interface{} {
+		return map[string]interface{}{
+			"refId":      "A",
+			"target":     "aliasByNode(servers.*.cpu, 1)",
+			"targetFull": "aliasByNode(servers.*.cpu, 1)",
+		}
+	}
+
+	t.Run("v1", func(t *testing.T) {
+		data := simplejson.NewFromAny(map[string]interface{}{
+			"panels": []interface{}{
+				map[string]interface{}{"targets": []interface{}{newTarget()}},
+				map[string]interface{}{
+					"type":      "row",
+					"collapsed": true,
+					"panels": []interface{}{
+						map[string]interface{}{"targets": []interface{}{newTarget()}},
+					},
+				},
+			},
+		})
+
+		sanitizeData(data)
+
+		panels := data.Get("panels")
+		for _, target := range []*simplejson.Json{
+			panels.GetIndex(0).Get("targets").GetIndex(0),
+			panels.GetIndex(1).Get("panels").GetIndex(0).Get("targets").GetIndex(0),
+		} {
+			assert.Empty(t, target.Get("target").MustString())
+			assert.Empty(t, target.Get("targetFull").MustString())
+			assert.Equal(t, "A", target.Get("refId").MustString())
+		}
+	})
+
+	t.Run("v2", func(t *testing.T) {
+		data := simplejson.NewFromAny(map[string]interface{}{
+			"elements": map[string]interface{}{
+				"panel-1": map[string]interface{}{
+					"spec": map[string]interface{}{
+						"data": map[string]interface{}{
+							"spec": map[string]interface{}{
+								"queries": []interface{}{
+									map[string]interface{}{
+										"spec": map[string]interface{}{
+											"query": map[string]interface{}{"spec": newTarget()},
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		})
+
+		sanitizeDataV2(data)
+
+		spec := data.GetPath("elements", "panel-1", "spec", "data", "spec", "queries").
+			GetIndex(0).GetPath("spec", "query", "spec")
+		assert.Empty(t, spec.Get("target").MustString())
+		assert.Empty(t, spec.Get("targetFull").MustString())
+		assert.Equal(t, "A", spec.Get("refId").MustString())
+	})
+}

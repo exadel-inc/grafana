@@ -442,6 +442,10 @@ func sanitizeMetadataFromQueryData(res *backend.QueryDataResponse) {
 	}
 }
 
+// queryTextFields are the panel target fields known to hold raw query text.
+// "target" and "targetFull" are used by Graphite.
+var queryTextFields = []string{"expr", "query", "rawSql", "target", "targetFull"}
+
 // sanitizeData removes the query expressions from the dashboard data
 func sanitizeData(data *simplejson.Json) {
 	for _, panelObj := range data.Get("panels").MustArray() {
@@ -456,9 +460,9 @@ func sanitizeData(data *simplejson.Json) {
 
 		for _, targetObj := range panel.Get("targets").MustArray() {
 			target := simplejson.NewFromAny(targetObj)
-			target.Del("expr")
-			target.Del("query")
-			target.Del("rawSql")
+			for _, field := range queryTextFields {
+				target.Del(field)
+			}
 		}
 	}
 }
@@ -472,9 +476,9 @@ func sanitizeDataV2(data *simplejson.Json) {
 		for _, queryObj := range queries {
 			query := simplejson.NewFromAny(queryObj)
 			dataQuerySpec := query.Get("spec").Get("query").Get("spec")
-			dataQuerySpec.Del("expr")
-			dataQuerySpec.Del("query")
-			dataQuerySpec.Del("rawSql")
+			for _, field := range queryTextFields {
+				dataQuerySpec.Del(field)
+			}
 		}
 	}
 }
