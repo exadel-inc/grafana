@@ -63,6 +63,19 @@ describe('Array DataFrame', () => {
               1100,
             ],
           },
+          {
+            "config": {},
+            "labels": undefined,
+            "name": "extra",
+            "type": "string",
+            "values": [
+              undefined,
+              "here",
+              undefined,
+              undefined,
+              undefined,
+            ],
+          },
         ],
         "meta": undefined,
         "name": "Hello",
@@ -140,5 +153,11 @@ describe('Array DataFrame', () => {
         "length": 2,
       }
     `);
+  });
+
+  test('Includes fields missing from the first item', () => {
+    const f = arrayToDataFrame([{ time: 1 }, { time: 2, tags: ['a', 'b'] }]);
+    expect(f.fields.map((field) => field.name)).toEqual(['time', 'tags']);
+    expect(f.fields[1].values).toEqual([undefined, ['a', 'b']]);
   });
 });
