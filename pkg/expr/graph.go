@@ -422,36 +422,36 @@ nextNode:
 				return MakeMissingDependentNodeError(cmdNode.refID, neededVar)
 			}
 
+			if neededNode.ID() == cmdNode.ID() {
+				return makeInvalidDependencyError(cmdNode.RefID(), fmt.Sprintf("expression '%v' cannot reference itself. Must be query or another expression", neededVar))
+			}
+
 			// If the input is SQL, conversion is handled differently
 			if _, ok := cmdNode.Command.(*SQLCommand); ok {
 				if dsNode, ok := neededNode.(*DSNode); ok {
 					dsNode.isInputToSQLExpr = true
 				} else {
 					// Only allow data source nodes as SQL expression inputs for now
-					return fmt.Errorf("only data source queries may be inputs to a sql expression, %v is the input for %v", neededVar, cmdNode.RefID())
+					return makeInvalidDependencyError(cmdNode.RefID(), fmt.Sprintf("only data source queries may be inputs to a sql expression, %v is the input for %v", neededVar, cmdNode.RefID()))
 				}
-			}
-
-			if neededNode.ID() == cmdNode.ID() {
-				return fmt.Errorf("expression '%v' cannot reference itself. Must be query or another expression", neededVar)
 			}
 
 			if cmdNode.CMDType == TypeClassicConditions {
 				if neededNode.NodeType() != TypeDatasourceNode {
-					return fmt.Errorf("only data source queries may be inputs to a classic condition, %v is a %v", neededVar, neededNode.NodeType())
+					return makeInvalidDependencyError(cmdNode.RefID(), fmt.Sprintf("only data source queries may be inputs to a classic condition, %v is a %v", neededVar, neededNode.NodeType()))
 				}
 			}
 
 			if neededNode.NodeType() == TypeCMDNode {
 				if neededNode.(*CMDNode).CMDType == TypeClassicConditions {
-					return fmt.Errorf("classic conditions may not be the input for other expressions, but %v is the input for %v", neededVar, cmdNode.RefID())
+					return makeInvalidDependencyError(cmdNode.RefID(), fmt.Sprintf("classic conditions may not be the input for other expressions, but %v is the input for %v", neededVar, cmdNode.RefID()))
 				}
 			}
 
 			if neededNode.NodeType() == TypeCMDNode {
 				if neededNode.(*CMDNode).CMDType == TypeSQL {
 					// Do not allow SQL expressions to be inputs for other expressions for now
-					return fmt.Errorf("sql expressions can not be the input for other expressions, but %v in the input for %v", neededVar, cmdNode.RefID())
+					return makeInvalidDependencyError(cmdNode.RefID(), fmt.Sprintf("sql expressions can not be the input for other expressions, but %v is the input for %v", neededVar, cmdNode.RefID()))
 				}
 			}
 
