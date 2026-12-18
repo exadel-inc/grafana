@@ -299,6 +299,32 @@ describe('applyFieldOverrides', () => {
     });
   });
 
+  it('should interpolate variables in the "by regex" matcher', () => {
+    const frame = createDataFrame({
+      fields: [
+        { name: '120.0.1', type: FieldType.number, values: [1] },
+        { name: '119.0.1', type: FieldType.number, values: [1] },
+      ],
+    });
+    const result = applyFieldOverrides({
+      data: [frame],
+      fieldConfig: {
+        defaults: {},
+        overrides: [
+          {
+            matcher: { id: FieldMatcherID.byRegexp, options: '^${version}.*' },
+            properties: [{ id: 'unit', value: 'percent' }],
+          },
+        ],
+      },
+      replaceVariables: (value) => value.replace('${version}', '120'),
+      theme: createTheme(),
+      fieldConfigRegistry: customFieldRegistry,
+    });
+
+    expect(result[0].fields.map((f) => f.config.unit)).toEqual(['percent', undefined]);
+  });
+
   describe('given nested data frames', () => {
     const f0Nested = createDataFrame({
       name: 'nested',
