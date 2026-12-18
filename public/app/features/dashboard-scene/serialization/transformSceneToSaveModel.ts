@@ -1009,7 +1009,11 @@ export function trimDashboardForSnapshot(title: string, time: TimeRange, dash: D
   // When VizPanel is present, we are snapshoting a single panel. The rest of the panels is removed from the dashboard,
   // and the panel is resized to 24x20 grid and placed at the top of the dashboard.
   if (panel) {
-    const singlePanel = dash.panels?.find((p) => p.id === getPanelIdForVizPanel(panel));
+    // Repeated panels are serialized with a djb2Hash of their key as id in snapshots (see panelRepeaterToPanels)
+    const repeatedPanelId = djb2Hash(panel.state.key!);
+    const singlePanel =
+      dash.panels?.find((p) => p.id === repeatedPanelId) ??
+      dash.panels?.find((p) => p.id === getPanelIdForVizPanel(panel));
     if (singlePanel) {
       singlePanel.gridPos = { w: 24, x: 0, y: 0, h: 20 };
       result = {

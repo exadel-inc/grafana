@@ -1149,6 +1149,25 @@ describe('transformSceneToSaveModel', () => {
         expect(result.panels?.[0].gridPos).toEqual({ w: 24, x: 0, y: 0, h: 20 });
       });
 
+      it('should snapshot a single repeated panel when provided', () => {
+        const { scene, repeater } = buildPanelRepeaterScene({ variableQueryTime: 0, numberOfOptions: 3 });
+        activateFullSceneTree(scene);
+        const snapshot = { ...({} as Dashboard), panels: panelRepeaterToPanels(repeater, true) };
+        const clone = repeater.state.repeatedPanels![1];
+
+        const result = trimDashboardForSnapshot(
+          'Snap title',
+          getTimeRange({ from: 'now-6h', to: 'now' }),
+          snapshot,
+          clone
+        );
+
+        expect(snapshot.panels).toHaveLength(3);
+        expect(result.panels).toHaveLength(1);
+        // @ts-expect-error
+        expect(result.panels?.[0].scopedVars).toEqual({ server: { text: 'C', value: '3' } });
+      });
+
       it('should remove links', async () => {
         const scene = transformSaveModelToScene({ dashboard: snapshotableDashboardJson as DashboardDataDTO, meta: {} });
         activateFullSceneTree(scene);

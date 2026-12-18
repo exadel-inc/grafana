@@ -44,6 +44,7 @@ import {
   type PanelKind,
   type PanelSpec,
 } from '@grafana/schema/apis/dashboard.grafana.app/v2';
+import { getTimeRange } from 'app/features/dashboard/utils/timeRange';
 import { GrafanaQueryType } from 'app/plugins/datasource/grafana/types';
 import { MIXED_DATASOURCE_NAME } from 'app/plugins/datasource/mixed/MixedDataSource';
 
@@ -74,6 +75,7 @@ import {
   getPersistedDSFor,
   getElementDatasource,
   transformSceneToSaveModelSchemaV2,
+  trimDashboardForSnapshot,
   validateDashboardSchemaV2,
   getDataQueryKind,
   getAutoAssignedDSRef,
@@ -1480,6 +1482,26 @@ describe('snapshot mode: repeated panels', () => {
     expect(gridLayout.items[0].spec.y).toBe(3);
     expect(gridLayout.items[1].spec.y).toBe(10);
     expect(gridLayout.items[2].spec.y).toBe(17);
+  });
+
+  it('should keep only the selected repeat clone when trimming a single-panel snapshot', () => {
+    const sourcePanel = new VizPanel({ key: 'panel-10', pluginId: 'timeseries', title: 'Source' });
+    const clone = sourcePanel.clone({ key: 'panel-10-clone-1', repeatSourceKey: sourcePanel.state.key });
+    const repeater = new DashboardGridItem({
+      key: 'grid-item-10',
+      body: sourcePanel,
+      variableName: 'var',
+      repeatedPanels: [clone],
+    });
+    const scene = setupDashboardScene(
+      getMinimalSceneState(new DefaultGridLayoutManager({ grid: new SceneGridLayout({ children: [repeater] }) }))
+    );
+
+    const snapshot = transformSceneToSaveModelSchemaV2(scene, true);
+    const result = trimDashboardForSnapshot('Snap', getTimeRange({ from: 'now-6h', to: 'now' }), snapshot, clone);
+
+    expect(Object.keys(result.elements)).toEqual(['panel-10-clone-1']);
+    expect((result.layout.spec as GridLayoutSpec).items).toHaveLength(1);
   });
 
   it('should expand auto grid repeaters to explicit items in snapshot mode', () => {
