@@ -1,4 +1,5 @@
 import { type AnyAction } from '@reduxjs/toolkit';
+import { omit } from 'lodash';
 import { useCallback, useMemo, useRef } from 'react';
 import * as React from 'react';
 
@@ -187,7 +188,8 @@ export function EditDataSourceView({
       }
 
       try {
-        await onUpdate({ ...dataSource });
+        // pdcInjected is a UI-only flag added for the plugin editor; persisting it causes drift (e.g. in Terraform).
+        await onUpdate({ ...dataSource, jsonData: omit(dataSource.jsonData, 'pdcInjected') });
         trackDsConfigUpdated({ item: 'success' });
         appEvents.publish(new DataSourceUpdatedSuccessfully());
       } catch (error) {

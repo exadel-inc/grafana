@@ -1,4 +1,5 @@
-import { screen, render } from '@testing-library/react';
+import { screen, render, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
 import { Provider } from 'react-redux';
 
@@ -485,5 +486,18 @@ describe('<EditDataSource>', () => {
       jsonData: { ...getMockDataSource().jsonData, test: 'test' },
       secureJsonData: { test: 'test' },
     });
+  });
+
+  it('should not persist the UI-only `pdcInjected` field in jsonData when saving', async () => {
+    const onUpdate = jest.fn().mockResolvedValue({});
+    const dataSource = getMockDataSource();
+    const jsonDataWithPDC = { ...dataSource.jsonData, pdcInjected: true };
+    setup({ onUpdate, dataSource: { ...dataSource, jsonData: jsonDataWithPDC } });
+
+    await userEvent.click(screen.getByRole('button', { name: /save & test/i }));
+
+    await waitFor(() => expect(onUpdate).toHaveBeenCalled());
+    expect(onUpdate.mock.calls[0][0].jsonData).not.toHaveProperty('pdcInjected');
+    expect(onUpdate.mock.calls[0][0].jsonData).toEqual(dataSource.jsonData);
   });
 });
