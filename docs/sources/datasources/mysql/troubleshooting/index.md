@@ -268,19 +268,29 @@ These errors occur when there are issues with query syntax or configuration.
 
 ### `CASE` expression fails on non-standard string column types
 
-**Error message:** Query with `CASE WHEN` returns an error or unexpected results in Grafana, but works in other MySQL clients
+**Error message:** Query with `CASE WHEN` or `IF()` returns an error or unexpected results in Grafana, but works in other MySQL clients
 
-**Cause:** The Grafana MySQL driver doesn't handle all MySQL string subtypes (such as `ENUM`, `SET`, `TINYTEXT`, or `MEDIUMTEXT`) in `CASE` expressions. The driver may fail to infer the result type correctly.
+**Cause:** The Grafana MySQL driver doesn't handle all MySQL string subtypes (such as `ENUM`, `SET`, `TINYTEXT`, or `MEDIUMTEXT`) in `CASE` expressions or `IF()` functions. The driver may fail to infer the result type correctly.
 
 **Solution:**
 
-1. Use `CAST()` to normalize the column to `CHAR` before using it in a `CASE` expression:
+1. Use `CAST()` to normalize the column to `CHAR` before using it in a `CASE` expression or `IF()` function:
 
    ```sql
    SELECT
      CASE WHEN CAST(status_column AS CHAR) = 'active' THEN 1 ELSE 0 END AS is_active
    FROM my_table
    ```
+
+   The same cast works with `IF()`:
+
+   ```sql
+   SELECT
+     IF(CAST(status_column AS CHAR) = 'active', 1, 0) AS is_active
+   FROM my_table
+   ```
+
+   Apply the cast in the MySQL query itself so MySQL returns a standard string to Grafana.
 
 1. This is a known limitation of the Go MySQL driver used by Grafana. Explicitly casting to `CHAR` ensures consistent type handling.
 
