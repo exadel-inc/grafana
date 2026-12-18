@@ -6,7 +6,7 @@ export default defineConfig({
     ignore: [
       'public/lib/monaco/**/*',
       'public/app/extensions/**/*',
-      'public/app/plugins/datasource/**/*',
+      'public/app/plugins/datasource/!(grafana)/**/*',
       'packages/*/dist/**/*',
       '**/node_modules/**/*',
     ],
