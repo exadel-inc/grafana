@@ -23,9 +23,8 @@ export class ArrayDataFrame implements DataFrame {
 /**
  * arrayToDataFrame will convert any array into a DataFrame.
  *
- * If the items are objects, it is assumed that all the items have the same fields. If names of fields are not provided,
- * the fields of the first item will be used, and any fields that are not present in first item will be lost from the
- * later items.
+ * If the items are objects and names of fields are not provided, the union of the keys of all items is used, in
+ * order of first appearance. Items missing a key get an undefined value for that field.
  * @param source - can be an array of objects or an array of simple values.
  * @param names - will be used for ordering of fields. Source needs to be array of objects if names are provided.
  *
@@ -68,10 +67,9 @@ export function arrayToDataFrame(source: unknown[], names?: string[]): DataFrame
 
   // If is an array of objects we use the keys as field names.
   if (isObjectArray(source)) {
-    // We need to do this to please TS. We know source is array of objects and that there is some object in there but
-    // TS still thinks it can all be undefined|nulls.
-    const first = source.find((v) => v);
-    df.fields = Object.keys(first || {}).map((name) => {
+    // Items may omit keys (e.g. annotations without tags), so collect the keys of every item.
+    const keys = new Set(source.flatMap((v) => Object.keys(v ?? {})));
+    df.fields = Array.from(keys, (name) => {
       return makeFieldFromValues(
         name,
         source.map((v) => (v ? v[name] : v))
