@@ -9063,7 +9063,8 @@
       }
     },
     "data-source-type-card": {
-      "aria-label-learn-more": "{{dataSourcePluginName}}, learn more."
+      "aria-label-learn-more": "{{dataSourcePluginName}}, learn more.",
+      "learn-more": "Learn more"
     },
     "data-sources-list-card": {
       "explore": "Explore"
