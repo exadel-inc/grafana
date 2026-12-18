@@ -114,7 +114,7 @@ func (pd *PublicDashboardServiceImpl) GetPublicDashboardForView(ctx context.Cont
 	if isDashboardV2(dash) {
 		sanitizeDataV2(dash.Data)
 	} else {
-		dash.Data.Get("timepicker").Set("hidden", !pubdash.TimeSelectionEnabled)
+		dash.Data.SetPath([]string{"timepicker", "hidden"}, !pubdash.TimeSelectionEnabled)
 		sanitizeData(dash.Data)
 	}
 
