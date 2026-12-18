@@ -309,6 +309,18 @@ function panelHasRepeatLocalVariable(vizPanel: VizPanel): boolean {
   return false;
 }
 
+// Repeat clones share the same numeric panel id (parsed from `panel-<id>-clone-<n>`), and panels inside
+// repeated row clones reuse the source panels' keys/ids, so snapshots must assign a stable unique id
+// derived from the disambiguated element identifier.
+function getSnapshotPanelId(vizPanel: VizPanel): number {
+  const isDisambiguated =
+    Boolean(vizPanel.state.repeatSourceKey && vizPanel.state.key) ||
+    dashboardSceneGraph.getEnclosingRepeatCloneKeys(vizPanel).length > 0;
+  return isDisambiguated
+    ? djb2Hash(dashboardSceneGraph.getSnapshotElementIdentifierForVizPanel(vizPanel))
+    : getPanelIdForVizPanel(vizPanel);
+}
+
 export function vizPanelToSchemaV2(
   vizPanel: VizPanel,
   dsReferencesMapping?: DSReferencesMapping,
@@ -337,14 +349,6 @@ export function vizPanelToSchemaV2(
     overrides: vizPanel.state.fieldConfig?.overrides ?? [],
   };
 
-  // Repeat clones share the same numeric panel id (parsed from `panel-<id>-clone-<n>`), and panels inside
-  // repeated row clones reuse the source panels' keys/ids, so snapshots must assign a stable unique id
-  // derived from the disambiguated element identifier.
-  const isDisambiguatedSnapshotPanel =
-    isSnapshot &&
-    (Boolean(vizPanel.state.repeatSourceKey && vizPanel.state.key) ||
-      dashboardSceneGraph.getEnclosingRepeatCloneKeys(vizPanel).length > 0);
-
   // Bake the interpolated title/description for repeated panels so per-repeat values survive in the
   // snapshot. Match the panel renderer's formats so the snapshot matches the live dashboard: the title
   // uses the 'text' format (display label, e.g. "Bob") while the description uses the default format
@@ -366,9 +370,7 @@ export function vizPanelToSchemaV2(
   const elementSpec: PanelKind = {
     kind: 'Panel',
     spec: {
-      id: isDisambiguatedSnapshotPanel
-        ? djb2Hash(dashboardSceneGraph.getSnapshotElementIdentifierForVizPanel(vizPanel))
-        : getPanelIdForVizPanel(vizPanel),
+      id: isSnapshot ? getSnapshotPanelId(vizPanel) : getPanelIdForVizPanel(vizPanel),
       title,
       description,
       subtitle,
@@ -788,7 +790,7 @@ export function trimDashboardForSnapshot(title: string, time: TimeRange, dash: D
   // When VizPanel is present, we are snapshoting a single panel. The rest of the panels is removed from the dashboard,
   // and the panel is resized to 24x20 grid and placed at the top of the dashboard.
   if (panel) {
-    const panelId = getPanelIdForVizPanel(panel);
+    const panelId = isLibraryPanel(panel) ? getPanelIdForVizPanel(panel) : getSnapshotPanelId(panel);
 
     // Find the panel in elements
     const panelElementKey = Object.keys(dash.elements || {}).find((key) => {
