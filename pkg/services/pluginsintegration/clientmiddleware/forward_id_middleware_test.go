@@ -163,6 +163,16 @@ func TestForwardIDMiddleware(t *testing.T) {
 				require.NoError(t, err)
 				require.Equal(t, "some-token", cdt.RunStreamReq.GetHTTPHeader(forwardIDHeaderName))
 			})
+
+			t.Run("Should forward id header to outgoing HTTP requests", func(t *testing.T) {
+				cdt := handlertest.NewHandlerMiddlewareTest(t, handlertest.WithMiddlewares(NewForwardIDMiddleware(nil), NewHTTPClientMiddleware()))
+				_, err := cdt.MiddlewareHandler.QueryData(ctx, &backend.QueryDataRequest{
+					PluginContext: pluginContext,
+				})
+				require.NoError(t, err)
+
+				require.Equal(t, "some-token", sendOutboundRequest(t, cdt.QueryDataCtx).Get(forwardIDHeaderName))
+			})
 		})
 
 		t.Run("And requests are for an app", func(t *testing.T) {

@@ -200,5 +200,18 @@ func TestOAuthTokenMiddleware(t *testing.T) {
 				backend.OAuthIdentityIDTokenHeaderName: "id-token",
 			}, cdt.CheckHealthReq.Headers)
 		})
+
+		t.Run("Should forward OAuth Identity to outgoing HTTP requests", func(t *testing.T) {
+			cdt := handlertest.NewHandlerMiddlewareTest(t,
+				WithReqContext(req, &user.SignedInUser{}),
+				handlertest.WithMiddlewares(NewOAuthTokenMiddleware(oAuthTokenService), NewHTTPClientMiddleware()),
+			)
+			_, err := cdt.MiddlewareHandler.QueryData(req.Context(), &backend.QueryDataRequest{PluginContext: pluginCtx})
+			require.NoError(t, err)
+
+			headers := sendOutboundRequest(t, cdt.QueryDataCtx)
+			require.Equal(t, "Bearer access-token", headers.Get(backend.OAuthIdentityTokenHeaderName))
+			require.Equal(t, "id-token", headers.Get(backend.OAuthIdentityIDTokenHeaderName))
+		})
 	})
 }

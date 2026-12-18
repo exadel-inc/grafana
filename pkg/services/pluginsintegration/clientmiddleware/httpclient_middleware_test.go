@@ -2,8 +2,11 @@ package clientmiddleware
 
 import (
 	"bytes"
+	"context"
+	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
@@ -15,7 +18,17 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// Core's HTTPClientMiddleware forwards headers regardless of httpclient.Options.ForwardHTTPHeaders,
+// unlike the SDK's equivalent, so every case must hold under both values.
 func TestHTTPClientMiddleware(t *testing.T) {
+	for _, forward := range []bool{false, true} {
+		t.Run(fmt.Sprintf("ForwardHTTPHeaders=%t", forward), func(t *testing.T) {
+			testHTTPClientMiddleware(t, httpclient.Options{ForwardHTTPHeaders: forward})
+		})
+	}
+}
+
+func testHTTPClientMiddleware(t *testing.T, opts httpclient.Options) {
 	const otherHeader = "test"
 
 	t.Run("When no http headers in plugin request", func(t *testing.T) {
@@ -46,7 +59,7 @@ func TestHTTPClientMiddleware(t *testing.T) {
 				require.Equal(t, forwardPluginRequestHTTPHeaders, middlewares[0].(httpclient.MiddlewareName).MiddlewareName())
 
 				reqClone := req.Clone(req.Context())
-				res, err := middlewares[0].CreateMiddleware(httpclient.Options{}, finalRoundTripper).RoundTrip(reqClone)
+				res, err := middlewares[0].CreateMiddleware(opts, finalRoundTripper).RoundTrip(reqClone)
 				require.NoError(t, err)
 				require.NoError(t, res.Body.Close())
 				require.Len(t, reqClone.Header, 0)
@@ -66,7 +79,7 @@ func TestHTTPClientMiddleware(t *testing.T) {
 				require.Equal(t, forwardPluginRequestHTTPHeaders, middlewares[0].(httpclient.MiddlewareName).MiddlewareName())
 
 				reqClone := req.Clone(req.Context())
-				res, err := middlewares[0].CreateMiddleware(httpclient.Options{}, finalRoundTripper).RoundTrip(reqClone)
+				res, err := middlewares[0].CreateMiddleware(opts, finalRoundTripper).RoundTrip(reqClone)
 				require.NoError(t, err)
 				require.NoError(t, res.Body.Close())
 				require.Len(t, reqClone.Header, 0)
@@ -86,7 +99,7 @@ func TestHTTPClientMiddleware(t *testing.T) {
 				require.Equal(t, forwardPluginRequestHTTPHeaders, middlewares[0].(httpclient.MiddlewareName).MiddlewareName())
 
 				reqClone := req.Clone(req.Context())
-				res, err := middlewares[0].CreateMiddleware(httpclient.Options{}, finalRoundTripper).RoundTrip(reqClone)
+				res, err := middlewares[0].CreateMiddleware(opts, finalRoundTripper).RoundTrip(reqClone)
 				require.NoError(t, err)
 				require.NoError(t, res.Body.Close())
 				require.Len(t, reqClone.Header, 0)
@@ -117,7 +130,7 @@ func TestHTTPClientMiddleware(t *testing.T) {
 				require.Equal(t, forwardPluginRequestHTTPHeaders, middlewares[0].(httpclient.MiddlewareName).MiddlewareName())
 
 				reqClone := req.Clone(req.Context())
-				res, err := middlewares[0].CreateMiddleware(httpclient.Options{}, finalRoundTripper).RoundTrip(reqClone)
+				res, err := middlewares[0].CreateMiddleware(opts, finalRoundTripper).RoundTrip(reqClone)
 				require.NoError(t, err)
 				require.NoError(t, res.Body.Close())
 				require.Len(t, reqClone.Header, 0)
@@ -137,7 +150,7 @@ func TestHTTPClientMiddleware(t *testing.T) {
 				require.Equal(t, forwardPluginRequestHTTPHeaders, middlewares[0].(httpclient.MiddlewareName).MiddlewareName())
 
 				reqClone := req.Clone(req.Context())
-				res, err := middlewares[0].CreateMiddleware(httpclient.Options{}, finalRoundTripper).RoundTrip(reqClone)
+				res, err := middlewares[0].CreateMiddleware(opts, finalRoundTripper).RoundTrip(reqClone)
 				require.NoError(t, err)
 				require.NoError(t, res.Body.Close())
 				require.Len(t, reqClone.Header, 0)
@@ -157,7 +170,7 @@ func TestHTTPClientMiddleware(t *testing.T) {
 				require.Equal(t, forwardPluginRequestHTTPHeaders, middlewares[0].(httpclient.MiddlewareName).MiddlewareName())
 
 				reqClone := req.Clone(req.Context())
-				res, err := middlewares[0].CreateMiddleware(httpclient.Options{}, finalRoundTripper).RoundTrip(reqClone)
+				res, err := middlewares[0].CreateMiddleware(opts, finalRoundTripper).RoundTrip(reqClone)
 				require.NoError(t, err)
 				require.NoError(t, res.Body.Close())
 				require.Len(t, reqClone.Header, 0)
@@ -207,7 +220,7 @@ func TestHTTPClientMiddleware(t *testing.T) {
 				require.Equal(t, forwardPluginRequestHTTPHeaders, middlewares[0].(httpclient.MiddlewareName).MiddlewareName())
 
 				reqClone := req.Clone(req.Context())
-				res, err := middlewares[0].CreateMiddleware(httpclient.Options{}, finalRoundTripper).RoundTrip(reqClone)
+				res, err := middlewares[0].CreateMiddleware(opts, finalRoundTripper).RoundTrip(reqClone)
 				require.NoError(t, err)
 				require.NoError(t, res.Body.Close())
 				require.Len(t, reqClone.Header, 5)
@@ -235,7 +248,7 @@ func TestHTTPClientMiddleware(t *testing.T) {
 				require.Equal(t, forwardPluginRequestHTTPHeaders, middlewares[0].(httpclient.MiddlewareName).MiddlewareName())
 
 				reqClone := req.Clone(req.Context())
-				res, err := middlewares[0].CreateMiddleware(httpclient.Options{}, finalRoundTripper).RoundTrip(reqClone)
+				res, err := middlewares[0].CreateMiddleware(opts, finalRoundTripper).RoundTrip(reqClone)
 				require.NoError(t, err)
 				require.NoError(t, res.Body.Close())
 				require.Len(t, reqClone.Header, 5)
@@ -260,7 +273,7 @@ func TestHTTPClientMiddleware(t *testing.T) {
 				require.Equal(t, forwardPluginRequestHTTPHeaders, middlewares[0].(httpclient.MiddlewareName).MiddlewareName())
 
 				reqClone := req.Clone(req.Context())
-				res, err := middlewares[0].CreateMiddleware(httpclient.Options{}, finalRoundTripper).RoundTrip(reqClone)
+				res, err := middlewares[0].CreateMiddleware(opts, finalRoundTripper).RoundTrip(reqClone)
 				require.NoError(t, err)
 				require.NoError(t, res.Body.Close())
 				require.Len(t, reqClone.Header, 5)
@@ -288,7 +301,7 @@ func TestHTTPClientMiddleware(t *testing.T) {
 				require.Equal(t, forwardPluginRequestHTTPHeaders, middlewares[0].(httpclient.MiddlewareName).MiddlewareName())
 
 				reqClone := req.Clone(req.Context())
-				res, err := middlewares[0].CreateMiddleware(httpclient.Options{}, finalRoundTripper).RoundTrip(reqClone)
+				res, err := middlewares[0].CreateMiddleware(opts, finalRoundTripper).RoundTrip(reqClone)
 				require.NoError(t, err)
 				require.NoError(t, res.Body.Close())
 				require.Len(t, reqClone.Header, 5)
@@ -318,7 +331,7 @@ func TestHTTPClientMiddleware(t *testing.T) {
 				reqClone := req.Clone(req.Context())
 				// Create a header on the request as if it had been set by some other logic e.g. preceding middleware
 				reqClone.Header.Set(backend.OAuthIdentityTokenHeaderName, "bearer test-token")
-				res, err := middlewares[0].CreateMiddleware(httpclient.Options{}, finalRoundTripper).RoundTrip(reqClone)
+				res, err := middlewares[0].CreateMiddleware(opts, finalRoundTripper).RoundTrip(reqClone)
 				require.NoError(t, err)
 				require.NoError(t, res.Body.Close())
 				require.Len(t, reqClone.Header, 5)
@@ -342,3 +355,25 @@ var finalRoundTripper = httpclient.RoundTripperFunc(func(req *http.Request) (*ht
 		Body:       io.NopCloser(bytes.NewBufferString("")),
 	}, nil
 })
+
+// sendOutboundRequest sends a request through an SDK HTTP client, as a plugin would, using the
+// contextual middlewares in ctx, and returns the headers that reached the server.
+func sendOutboundRequest(t *testing.T, ctx context.Context) http.Header {
+	t.Helper()
+
+	var received http.Header
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		received = r.Header.Clone()
+	}))
+	t.Cleanup(srv.Close)
+
+	client, err := httpclient.New(httpclient.Options{})
+	require.NoError(t, err)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL, nil)
+	require.NoError(t, err)
+	res, err := client.Do(req)
+	require.NoError(t, err)
+	require.NoError(t, res.Body.Close())
+
+	return received
+}

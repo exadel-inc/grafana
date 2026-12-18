@@ -14,6 +14,10 @@ const forwardPluginRequestHTTPHeaders = "forward-plugin-request-http-headers"
 
 // NewHTTPClientMiddleware creates a new backend.HandlerMiddleware
 // that will forward plugin request headers as outgoing HTTP headers.
+//
+// Unlike the SDK's equivalent, which forwards only when httpclient.Options.ForwardHTTPHeaders
+// is true, this deliberately forwards regardless of that option: core plugins rely on it to
+// receive OAuth, ID token, cookie and alerting headers on their outgoing requests.
 func NewHTTPClientMiddleware() backend.HandlerMiddleware {
 	return backend.HandlerMiddlewareFunc(func(next backend.Handler) backend.Handler {
 		return &HTTPClientMiddleware{
