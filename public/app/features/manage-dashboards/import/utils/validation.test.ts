@@ -8,7 +8,7 @@ import { setDashboardAPI } from 'app/features/dashboard/api/dashboard_api';
 import { type DashboardWithAccessInfo } from 'app/features/dashboard/api/types';
 import { type DashboardDTO } from 'app/types/dashboard';
 
-import { validateUid } from './validation';
+import { validateDashboardJson, validateUid } from './validation';
 
 const legacyDashboard: DashboardDTO = {
   dashboard: {
@@ -93,5 +93,17 @@ describe('validateUid', () => {
       const result = await validateUid('dashboard-uid');
       expect(result).toBe(`Dashboard named 'Legacy Dashboard' in folder 'Folder title' has the same UID`);
     });
+  });
+});
+
+describe('validateDashboardJson', () => {
+  it('counts tag length in characters, not UTF-16 code units', () => {
+    expect(validateDashboardJson(JSON.stringify({ tags: ['😀'.repeat(50)] }))).toBe(true);
+  });
+
+  it('rejects tags longer than 50 characters', () => {
+    expect(validateDashboardJson(JSON.stringify({ tags: ['a'.repeat(51)] }))).toBe(
+      'Dashboard tag too long, max 50 characters'
+    );
   });
 });
