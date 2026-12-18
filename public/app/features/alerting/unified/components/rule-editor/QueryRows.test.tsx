@@ -25,8 +25,16 @@ class TestDataSource extends DataSourceApi {
   }
 }
 
-function StubQueryEditor({ query }: QueryEditorProps<DataSourceApi, DataQuery>) {
-  return <div>Query editor for {query.refId}</div>;
+function StubQueryEditor({ query, onChange }: QueryEditorProps<DataSourceApi, DataQuery>) {
+  return (
+    <div>
+      Query editor for {query.refId}
+      <button onClick={() => onChange({ ...query, hide: true })}>Hide query</button>
+      <button onClick={() => onChange({ ...query, datasource: { type: 'prometheus', uid: 'prom-uid' }, hide: true })}>
+        Emit stale query
+      </button>
+    </div>
+  );
 }
 
 const prometheus = mockDataSource({ uid: 'prom-uid', name: 'Prometheus', isDefault: true }, { alerting: true });
@@ -38,7 +46,10 @@ const nonAlertingDefault = mockDataSource(
   { alerting: false, tracing: true }
 );
 
-function dataQuery(datasourceUid: string, model: { expr?: string } = {}): AlertQuery {
+function dataQuery(
+  datasourceUid: string,
+  model: { expr?: string; datasource?: { type: string; uid: string } } = {}
+): AlertQuery {
   return {
     refId: 'A',
     datasourceUid,
@@ -196,6 +207,31 @@ describe('QueryRows', () => {
         model: { refId: 'A', hide: false, instant: true, datasource: { type: 'loki', uid: 'loki-uid' } },
       },
     ]);
+  });
+
+  it('applies query editor changes for the current data source', async () => {
+    const { user, onQueriesChange } = renderQueryRows([
+      dataQuery(loki.uid, { expr: 'up', datasource: { type: 'loki', uid: 'loki-uid' } }),
+    ]);
+
+    await user.click(await screen.findByRole('button', { name: 'Hide query' }));
+
+    expect(onQueriesChange).toHaveBeenCalledWith([
+      expect.objectContaining({
+        datasourceUid: 'loki-uid',
+        model: expect.objectContaining({ hide: true, datasource: { type: 'loki', uid: 'loki-uid' } }),
+      }),
+    ]);
+  });
+
+  it('ignores a change emitted by the editor of a previous data source', async () => {
+    const { user, onQueriesChange } = renderQueryRows([
+      dataQuery(loki.uid, { datasource: { type: 'loki', uid: 'loki-uid' } }),
+    ]);
+
+    await user.click(await screen.findByRole('button', { name: 'Emit stale query' }));
+
+    expect(onQueriesChange).not.toHaveBeenCalled();
   });
 
   it('shows a skeleton after 300 ms of plugin loading, then replaces it with the query editor', async () => {
