@@ -76,6 +76,10 @@ func TestIntegrationSecondSet(t *testing.T) {
 	err = db.Set(t.Context(), "killa-gorilla", obj, 0)
 	assert.Equal(t, err, nil)
 
-	err = db.Set(t.Context(), "killa-gorilla", obj, 0)
+	err = db.Set(t.Context(), "killa-gorilla", []byte("updated"), 0)
 	assert.Equal(t, err, nil)
+
+	data, err := db.Get(t.Context(), "killa-gorilla")
+	assert.Equal(t, err, nil)
+	assert.Equal(t, []byte("updated"), data)
 }

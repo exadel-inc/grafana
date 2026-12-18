@@ -6,6 +6,7 @@ import (
 
 	"github.com/grafana/grafana/pkg/infra/db"
 	"github.com/grafana/grafana/pkg/infra/log"
+	"github.com/grafana/grafana/pkg/services/sqlstore/migrator"
 )
 
 var getTime = time.Now
@@ -88,6 +89,14 @@ func (dc *databaseCache) Set(ctx context.Context, key string, data []byte, expir
 		var expiresInSeconds int64
 		if expire != 0 {
 			expiresInSeconds = int64(expire) / int64(time.Second)
+		}
+
+		// A failed INSERT is logged as an error by the PostgreSQL server, which is noisy when
+		// several instances share the cache, so upsert there instead of insert-then-update.
+		if dc.SQLStore.GetDialect().DriverName() == migrator.Postgres {
+			sql := dc.SQLStore.GetDialect().UpsertSQL("cache_data", []string{"cache_key"}, []string{"cache_key", "data", "created_at", "expires"})
+			_, err := session.Exec(sql, key, data, getTime().Unix(), expiresInSeconds)
+			return err
 		}
 
 		// attempt to insert the key
