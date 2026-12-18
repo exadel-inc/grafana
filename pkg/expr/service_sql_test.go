@@ -10,6 +10,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/data"
+	"github.com/grafana/grafana/pkg/apimachinery/errutil"
 	"github.com/grafana/grafana/pkg/expr/sql"
 	"github.com/grafana/grafana/pkg/services/datasources"
 	"github.com/grafana/grafana/pkg/services/featuremgmt"
@@ -288,6 +289,51 @@ func TestSQLServiceNumericMultiRowFrameErrors(t *testing.T) {
 	require.ErrorAs(t, rsp.Responses["B"].Error, &sqlErr)
 	require.Equal(t, sql.ErrCategoryDependency, sqlErr.Category())
 	require.Empty(t, rsp.Responses["B"].Frames)
+}
+
+func TestSQLServiceInvalidInputIsBadRequest(t *testing.T) {
+	queries := []Query{
+		{
+			RefID:      "A",
+			DataSource: &datasources.DataSource{OrgID: 1, UID: "test", Type: "test"},
+			JSON:       json.RawMessage(`{ "datasource": { "uid": "1" }, "intervalMs": 1000, "maxDataPoints": 1000 }`),
+			TimeRange:  AbsoluteTimeRange{},
+		},
+		{
+			RefID:      "B",
+			DataSource: dataSourceModel(),
+			JSON:       json.RawMessage(`{ "datasource": { "uid": "__expr__", "type": "__expr__"}, "type": "math", "expression": "$A" }`),
+			TimeRange:  AbsoluteTimeRange{},
+		},
+	}
+
+	tests := []struct {
+		name        string
+		expression  string
+		errContains string
+	}{
+		{name: "self reference", expression: "SELECT * FROM C", errContains: "expression 'C' cannot reference itself"},
+		{name: "non datasource input", expression: "SELECT * FROM B", errContains: "only data source queries may be inputs to a sql expression"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			sqlQuery := Query{
+				RefID:      "C",
+				DataSource: dataSourceModel(),
+				JSON:       json.RawMessage(fmt.Sprintf(`{ "datasource": { "uid": "__expr__", "type": "__expr__"}, "type": "sql", "expression": %q }`, tt.expression)),
+				TimeRange:  AbsoluteTimeRange{},
+			}
+			s, req := newMockQueryService(nil, append(queries, sqlQuery))
+			s.features = featuremgmt.WithFeatures(featuremgmt.FlagSqlExpressions)
+
+			_, err := s.BuildPipeline(t.Context(), req)
+			require.ErrorContains(t, err, tt.errContains)
+			var utilErr errutil.Error
+			require.ErrorAs(t, err, &utilErr)
+			require.Equal(t, errutil.StatusBadRequest, utilErr.Reason.Status())
+		})
+	}
 }
 
 func TestSQLServiceNullFromJSONFunction(t *testing.T) {

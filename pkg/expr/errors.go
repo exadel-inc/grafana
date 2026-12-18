@@ -200,3 +200,22 @@ func makePanicError(refID string) error {
 
 	return PanicError.Build(data)
 }
+
+var invalidDependencyErrString = "invalid input for [{{ .Public.refId }}]: {{ .Public.reason }}"
+
+var InvalidDependencyError = errutil.NewBase(
+	errutil.StatusBadRequest, "sse.invalidDependency").MustTemplate(
+	invalidDependencyErrString,
+	errutil.WithPublic(invalidDependencyErrString))
+
+func makeInvalidDependencyError(refID, reason string) error {
+	data := errutil.TemplateData{
+		Public: map[string]any{
+			"refId":  refID,
+			"reason": reason,
+		},
+		Error: fmt.Errorf("invalid input for %v: %v", refID, reason),
+	}
+
+	return InvalidDependencyError.Build(data)
+}
