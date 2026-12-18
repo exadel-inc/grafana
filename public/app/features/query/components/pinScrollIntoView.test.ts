@@ -1,4 +1,4 @@
-import { pinScrollIntoView, SCROLL_PIN_SETTLE_MS } from './pinScrollIntoView';
+import { pinScrollIntoView, SCROLL_PIN_MAX_MS, SCROLL_PIN_SETTLE_MS } from './pinScrollIntoView';
 
 class MockResizeObserver implements ResizeObserver {
   static instances: MockResizeObserver[] = [];
@@ -44,17 +44,25 @@ describe('pinScrollIntoView', () => {
     global.ResizeObserver = originalResizeObserver;
   });
 
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
   function setup() {
+    const container = document.createElement('div');
+    container.style.overflowY = 'auto';
     const parent = document.createElement('div');
     const element = document.createElement('div');
     parent.appendChild(element);
-    document.body.appendChild(parent);
+    container.appendChild(parent);
+    document.body.appendChild(container);
 
     const onDone = jest.fn();
     const cancel = pinScrollIntoView(element, onDone);
     const observer = MockResizeObserver.instances[0];
 
     return {
+      container,
       element,
       parent,
       onDone,
@@ -140,26 +148,64 @@ describe('pinScrollIntoView', () => {
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
-  it('stops pinning and reports done on the first user scroll gesture', () => {
-    const { onDone, observer } = setup();
+  it('reports done once the deadline passes, even while the layout keeps resizing', () => {
+    const { onDone, observer, fireResize } = setup();
 
-    window.dispatchEvent(new Event('wheel'));
+    let height = 0;
+    for (let elapsed = 0; elapsed < SCROLL_PIN_MAX_MS - 500; elapsed += 500) {
+      fireResize((height += 10));
+      jest.advanceTimersByTime(500);
+    }
+    expect(onDone).not.toHaveBeenCalled();
 
+    fireResize((height += 10));
+    jest.advanceTimersByTime(500);
     expect(onDone).toHaveBeenCalledTimes(1);
     expect(observer.disconnected).toBe(true);
+  });
 
-    // The settle timer must not report done a second time.
-    jest.advanceTimersByTime(SCROLL_PIN_SETTLE_MS);
+  it.each(['wheel', 'touchmove', 'pointerdown'])(
+    'stops pinning and reports done on %s in the scroll container',
+    (type) => {
+      const { onDone, element, observer } = setup();
+
+      element.dispatchEvent(new Event(type, { bubbles: true }));
+
+      expect(onDone).toHaveBeenCalledTimes(1);
+      expect(observer.disconnected).toBe(true);
+
+      // The settle timer must not report done a second time.
+      jest.advanceTimersByTime(SCROLL_PIN_SETTLE_MS);
+      expect(onDone).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it('stops pinning on keyboard scrolling of the scroll container', () => {
+    const { onDone, container } = setup();
+
+    container.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true }));
+
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps pinning while typing inside an editor in the scroll container', () => {
+    const { onDone, element } = setup();
+    const input = document.createElement('input');
+    element.appendChild(input);
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
   it('cancel stops pinning without reporting done', () => {
-    const { onDone, cancel, observer } = setup();
+    const { onDone, cancel, container, observer } = setup();
 
     cancel();
 
     jest.advanceTimersByTime(SCROLL_PIN_SETTLE_MS);
-    window.dispatchEvent(new Event('wheel'));
+    container.dispatchEvent(new Event('wheel'));
+    container.dispatchEvent(new KeyboardEvent('keydown'));
 
     expect(onDone).not.toHaveBeenCalled();
     expect(observer.disconnected).toBe(true);
