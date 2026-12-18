@@ -559,6 +559,25 @@ func TestIntegrationGetPublicDashboardForView(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("hides the timepicker when the dashboard has no timepicker", func(t *testing.T) {
+		dash := &dashboards.Dashboard{
+			UID:  "notimepicker",
+			Data: simplejson.NewFromAny(map[string]any{"panels": []any{}}),
+		}
+
+		fakeStore := &publicdashboards.FakePublicDashboardStore{}
+		fakeStore.On("FindByAccessToken", mock.Anything, mock.Anything).Return(
+			&models.PublicDashboard{AccessToken: accessToken, IsEnabled: true, TimeSelectionEnabled: false}, nil,
+		)
+		fakeDashboardService := &dashboards.FakeDashboardService{}
+		fakeDashboardService.On("GetDashboard", mock.Anything, mock.Anything, mock.Anything).Return(dash, nil)
+		service, _, _ := newPublicDashboardServiceImpl(t, nil, nil, fakeStore, fakeDashboardService, nil)
+
+		result, err := service.GetPublicDashboardForView(t.Context(), accessToken)
+		require.NoError(t, err)
+		assert.True(t, result.Dashboard.Get("timepicker").Get("hidden").MustBool())
+	})
 }
 
 func TestIntegrationGetPublicDashboard(t *testing.T) {
