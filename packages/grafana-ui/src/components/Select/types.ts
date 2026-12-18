@@ -14,6 +14,15 @@ export type ActionMeta = SelectActionMeta<{}>;
 export type InputActionMeta = {
   action: 'set-value' | 'input-change' | 'input-blur' | 'menu-close';
 };
+/**
+ * The argument react-select passes to `filterOption`: `label` and `value` are resolved through
+ * `getOptionLabel`/`getOptionValue`, and the original option is available under `data`.
+ */
+export interface SelectFilterOption<T> {
+  label: string;
+  value: T | undefined;
+  data: SelectableValue<T>;
+}
 export type LoadOptionsCallback<T> = (options: Array<SelectableValue<T>>) => void;
 
 export enum ToggleAllState {
@@ -41,7 +50,7 @@ export interface SelectCommonProps<T> {
   createOptionPosition?: 'first' | 'last';
   defaultValue?: any;
   disabled?: boolean;
-  filterOption?: (option: SelectableValue<T>, searchQuery: string) => boolean;
+  filterOption?: (option: SelectFilterOption<T>, searchQuery: string) => boolean;
   formatOptionLabel?: (item: SelectableValue<T>, formatOptionMeta: FormatOptionLabelMeta<T>) => React.ReactNode;
   /** Function for formatting the text that is displayed when creating a new value*/
   formatCreateLabel?: (input: string) => React.ReactNode;
