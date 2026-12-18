@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 
 import { NamespaceContext } from './contexts';
-import { WrappedPlugins } from './plugins';
+import { WrappedPlugins, withSubPath } from './plugins';
 
 function Input({ value, onChange }: { value?: string; onChange: (value: string) => void }) {
   return <input aria-label="Namespace" value={value ?? ''} onChange={(event) => onChange(event.target.value)} />;
@@ -55,4 +55,27 @@ it('allows the user to clear the namespace and enter default after initializatio
 
   await user.type(input, 'default');
   expect(input).toHaveValue('default');
+});
+
+describe('withSubPath', () => {
+  it('prefixes the OpenAPI v2 basePath with the sub-path', () => {
+    expect(withSubPath({ swagger: '2.0', basePath: '/api' }, '/grafana/')).toMatchObject({ basePath: '/grafana/api' });
+  });
+
+  it('prefixes relative OpenAPI v3 servers and keeps absolute ones', () => {
+    const spec = { openapi: '3.0.0', servers: [{ url: '/api' }, { url: 'https://example.com/api' }] };
+    expect(withSubPath(spec, '/grafana/').servers).toEqual([
+      { url: '/grafana/api' },
+      { url: 'https://example.com/api' },
+    ]);
+  });
+
+  it('adds the sub-path as the server of an OpenAPI v3 spec without servers', () => {
+    expect(withSubPath({ openapi: '3.0.0' }, '/grafana/').servers).toEqual([{ url: '/grafana/' }]);
+  });
+
+  it('leaves the paths unchanged when served from the root', () => {
+    expect(withSubPath({ swagger: '2.0', basePath: '/api' }, '/')).toMatchObject({ basePath: '/api' });
+    expect(withSubPath({ openapi: '3.0.0', servers: [{ url: '/api' }] }, '/').servers).toEqual([{ url: '/api' }]);
+  });
 });
