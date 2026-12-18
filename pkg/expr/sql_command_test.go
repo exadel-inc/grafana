@@ -416,3 +416,31 @@ func TestSQLCommandTableInputWithRepeatedColumnNames(t *testing.T) {
 		data.Labels{"host": "b", "host_2": "x"}.String(): 3,
 	}, got)
 }
+
+func TestSQLCommandEmptyResultHasNoFields(t *testing.T) {
+	newInput := func(num int64, label string) mathexp.Results {
+		converted, _ := handleSqlInput(t.Context(), &testTracer{}, "A", map[string]struct{}{"C": {}}, "fakeDS", data.Frames{
+			data.NewFrame("",
+				data.NewField("num", nil, []int64{num}),
+				data.NewField("label", nil, []string{label}),
+			),
+		})
+		require.NoError(t, converted.Error)
+		return converted
+	}
+	vars := mathexp.Vars{"A": newInput(15, "label1"), "B": newInput(16, "label2")}
+
+	for _, format := range []string{"", "alerting"} {
+		t.Run("format="+format, func(t *testing.T) {
+			cmd, err := NewSQLCommand(t.Context(), log.NewNullLogger(), "C", format, "SELECT A.num, A.label FROM A INNER JOIN B ON A.label = B.label", 0, 0, 0)
+			require.NoError(t, err)
+			res, err := cmd.Execute(t.Context(), time.Now(), vars, tracing.NewNoopTracerService(), metrics.NewTestMetrics())
+			require.NoError(t, err)
+			require.NoError(t, res.Error)
+			require.Len(t, res.Values, 1)
+			noData, ok := res.Values[0].(mathexp.NoData)
+			require.True(t, ok)
+			require.Empty(t, noData.Frame.Fields)
+		})
+	}
+}
