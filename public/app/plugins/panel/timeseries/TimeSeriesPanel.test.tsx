@@ -14,6 +14,8 @@ import {
   getDefaultTimeRange,
   type PanelProps,
 } from '@grafana/data';
+// eslint-disable-next-line no-restricted-imports
+import { PanelStatusStore } from '@grafana/data/internal';
 import { selectors } from '@grafana/e2e-selectors';
 import { LegendDisplayMode, SortOrder, TooltipDisplayMode } from '@grafana/schema';
 import { PanelContextProvider } from '@grafana/ui';
@@ -122,6 +124,36 @@ describe('TimeSeriesPanel', () => {
 
     expect(screen.getByTestId(selectors.components.VizLayout.container)).toBeInTheDocument();
     expect(screen.getByTestId(selectors.components.VizLayout.legend)).toBeInTheDocument();
+  });
+
+  it.each([
+    { order: 'descending', values: [3000, 2000, 1000], noticeCount: 1 },
+    { order: 'ascending', values: [1000, 2000, 3000], noticeCount: 0 },
+  ])('publishes an unsorted-time notice only for $order timestamps', ({ values, noticeCount }) => {
+    const notices = new PanelStatusStore();
+    const props = getPanelProps<Options>(defaultOptions);
+    props.data.series = [
+      createDataFrame({
+        refId: 'A',
+        fields: [
+          { name: 'time', type: FieldType.time, values, config: {} },
+          { name: 'value', type: FieldType.number, values: [10, 20, 30], config: { custom: {} } },
+        ],
+      }),
+    ];
+
+    render(
+      <PanelContextProvider value={{ eventsScope: 'test', eventBus: new EventBusSrv(), notices }}>
+        <TimeSeriesPanel {...props} />
+      </PanelContextProvider>
+    );
+
+    const items = notices.getSnapshot().items.filter((item) => item.origin === 'panel');
+    expect(items).toHaveLength(noticeCount);
+    expect(items.map((item) => item.text)).toEqual(
+      noticeCount ? [expect.stringContaining('Query A returned time values that are not sorted ascending')] : []
+    );
+    expect(screen.getByTestId(selectors.components.VizLayout.container)).toBeInTheDocument();
   });
 
   it('does not render the exemplar overlay when there are no annotations', async () => {

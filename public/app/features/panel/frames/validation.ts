@@ -15,3 +15,15 @@ export function findFrameWithNullTimeValue(frames: DataFrame[]): DataFrame | und
     return timeField != null && timeField.values.some((v) => v == null);
   });
 }
+
+/**
+ * Returns the first frame whose time field is not sorted ascending, or undefined.
+ * Gap detection (e.g. "Disconnect values") walks timestamps in order, so unsorted
+ * input produces spurious gaps even though the rendered points are sorted later.
+ */
+export function findFrameWithUnsortedTime(frames: DataFrame[]): DataFrame | undefined {
+  return frames.find((frame) => {
+    const values = frame.fields.find((field) => field.type === FieldType.time)?.values;
+    return values?.some((v, i) => i > 0 && v < values[i - 1]);
+  });
+}
