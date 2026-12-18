@@ -64,9 +64,9 @@ const parseString = (value: string, options?: DateTimeOptionsWhenParsing): DateT
 
   let timeZone = getTimeZone(options);
   let format = options?.format ?? systemDateFormats.fullDate;
-  if (value.endsWith('Z')) {
-    // This is a special case when we have an ISO date string
-    // In this case we want to force the format to be ISO and the timeZone to be UTC
+  if (/(Z|\d\s?[+-]\d{2}:?\d{2})$/.test(value)) {
+    // This is a special case when we have an ISO date string with a Z or +hh:mm offset
+    // In this case we want to force the format to be ISO and the timeZone to be UTC so the offset is applied
     // This logic is needed for initial load when parsing the URL params
     format = 'YYYY-MM-DDTHH:mm:ss.SSSZ';
     timeZone = 'utc';
