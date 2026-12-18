@@ -352,6 +352,7 @@ function navItemsAreTheSame(a: NavModelItem | undefined, b: NavModelItem | undef
     a?.url === b?.url &&
     a?.highlightText === b?.highlightText &&
     aActiveChild?.url === bActiveChild?.url &&
+    aActiveChild?.text === bActiveChild?.text &&
     navItemsAreTheSame(a?.parentItem, b?.parentItem)
   );
 }

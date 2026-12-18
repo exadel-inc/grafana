@@ -89,12 +89,24 @@ describe('AppChromeService', () => {
       pageNav: { text: 'test', url: 'A', children: [{ text: 'child', active: true }] },
     });
     expect(stateChanges).toBe(4);
+
+    // Tabs without urls: switching the active child should still update state
+    chromeService.update({
+      sectionNav: { node: { text: 'hello' }, main: { text: '' } },
+      pageNav: {
+        text: 'test',
+        url: 'A',
+        children: [{ text: 'child' }, { text: 'other child', active: true }],
+      },
+    });
+    expect(stateChanges).toBe(5);
+
     // A breadcrumb badge (highlightText) appearing or going away should update state
     chromeService.update({
       sectionNav: { node: { text: 'hello' }, main: { text: '' } },
       pageNav: { text: 'test', url: 'A', highlightText: 'Draft', children: [{ text: 'child', active: true }] },
     });
-    expect(stateChanges).toBe(5);
+    expect(stateChanges).toBe(6);
   });
 
   it('keeps the previous page nav when only the side panel is set after a route change', () => {
