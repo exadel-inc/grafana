@@ -60,9 +60,15 @@ describe('pinScrollIntoView', () => {
       onDone,
       cancel,
       observer,
-      // Simulates a ResizeObserver callback reporting the observed target at `height`. jsdom's
-      // getBoundingClientRect returns 0, so the baseline height measured at pin start is 0.
-      fireResize: (height: number) => observer.callback([{ contentRect: { height } } as ResizeObserverEntry], observer),
+      // Simulates a ResizeObserver callback reporting the observed target at `height`, as browsers do
+      // via borderBoxSize. jsdom's getBoundingClientRect returns 0, so the baseline height is 0.
+      fireResize: (height: number) =>
+        observer.callback(
+          [{ borderBoxSize: [{ blockSize: height, inlineSize: 0 }] } as unknown as ResizeObserverEntry],
+          observer
+        ),
+      fireContentRectResize: (height: number) =>
+        observer.callback([{ contentRect: { height } } as ResizeObserverEntry], observer),
     };
   }
 
@@ -105,6 +111,16 @@ describe('pinScrollIntoView', () => {
     expect(scrollIntoViewSpy).toHaveBeenCalledTimes(3);
     expect(scrollIntoViewSpy.mock.instances[2]).toBe(element);
     expect(scrollIntoViewSpy).toHaveBeenLastCalledWith({ behavior: 'smooth', block: 'start' });
+  });
+
+  it('falls back to contentRect when the entry has no borderBoxSize', () => {
+    const { fireContentRectResize } = setup();
+
+    fireContentRectResize(0);
+    expect(scrollIntoViewSpy).toHaveBeenCalledTimes(1);
+
+    fireContentRectResize(100);
+    expect(scrollIntoViewSpy).toHaveBeenCalledTimes(2);
   });
 
   it('does not re-pin when consecutive observations report the same height', () => {

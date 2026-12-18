@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import {
+  type DataSourceInstanceSettings,
   type DataTransformerConfig,
   FieldType,
   type LoadingState,
@@ -11,9 +12,11 @@ import {
   toDataFrame,
 } from '@grafana/data';
 import { selectors } from '@grafana/e2e-selectors';
-import { reportInteraction } from '@grafana/runtime';
+import { getDataSourceInstanceSettings, reportInteraction } from '@grafana/runtime';
 import { SceneDataTransformer, SceneQueryRunner } from '@grafana/scenes';
+import config from 'app/core/config';
 import { getDashboardSrv } from 'app/features/dashboard/services/DashboardSrv';
+import { ExpressionQueryType } from 'app/features/expressions/types';
 import { getStandardTransformers } from 'app/features/transformers/standardTransformers';
 import { type DashboardDataDTO } from 'app/types/dashboard';
 
@@ -22,13 +25,17 @@ import { DashboardModelCompatibilityWrapper } from '../../utils/DashboardModelCo
 import { findVizPanelByKey } from '../../utils/findVizPanel';
 import { testDashboard } from '../testfiles/testDashboard';
 
+import { PanelDataPane } from './PanelDataPane';
+import { PanelDataQueriesTab } from './PanelDataQueriesTab';
 import { PanelDataTransformationsTab, PanelDataTransformationsTabRendered } from './PanelDataTransformationsTab';
+import { TabId } from './types';
 
 // FIXME: This file has test encapsulation issues, where failures in one test can cascade to other tests.
 
 jest.mock('@grafana/runtime', () => ({
   ...jest.requireActual('@grafana/runtime'),
   reportInteraction: jest.fn(),
+  getDataSourceInstanceSettings: jest.fn(),
 }));
 
 function createModelMock(
@@ -188,6 +195,35 @@ describe('PanelDataTransformationsTab', () => {
     await screen.findByTestId(selectors.components.TransformTab.newTransform('Add field from calculation'));
     const reduce = screen.queryByTestId(selectors.components.TransformTab.newTransform('Reduce'));
     expect(reduce).toBeNull();
+  });
+
+  it('adds a SQL expression and scrolls to it on the Queries tab when the SQL card is clicked', async () => {
+    config.featureToggles.sqlExpressions = true;
+    jest
+      .mocked(getDataSourceInstanceSettings)
+      .mockResolvedValue({ meta: { backend: true } } as DataSourceInstanceSettings);
+    const { transformsTab, panel } = setupTabScene('panel-1');
+    const queriesTab = new PanelDataQueriesTab({ panelRef: panel.getRef() });
+    const pane = new PanelDataPane({
+      panelRef: panel.getRef(),
+      tabs: [queriesTab, transformsTab],
+      tab: TabId.Transformations,
+    });
+    // The query runner and transformer never run in this test, so seed the data the tab waits for.
+    transformsTab.getQueryRunner().setState({ data: mockData });
+    transformsTab.getDataTransformer().setState({ data: mockData });
+    const queryCount = queriesTab.getQueries().length;
+
+    render(<PanelDataTransformationsTabRendered model={transformsTab} />);
+    const sqlCard = await screen.findByTestId('transform-with-sql-card');
+    await userEvent.click(sqlCard.querySelector('button')!);
+
+    const queries = queriesTab.getQueries();
+    expect(queries).toHaveLength(queryCount + 1);
+    const added = queries[queries.length - 1];
+    expect(added).toMatchObject({ type: ExpressionQueryType.sql });
+    expect(pane.state.tab).toBe(TabId.Queries);
+    expect(queriesTab.state.scrollToRefId).toBe(added.refId);
   });
 
   describe('transformation tracking', () => {

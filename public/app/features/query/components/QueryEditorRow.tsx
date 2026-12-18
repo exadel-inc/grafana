@@ -104,10 +104,14 @@ export interface Props<TQuery extends DataQuery> {
    */
   scopedVars?: ScopedVars;
   /**
-   * When true, scrolls the row into view once it first renders.
+   * When true, scrolls the row into view once its editor has rendered (after the datasource loads)
+   * and keeps it pinned there while the surrounding rows settle.
    */
   scrollIntoView?: boolean;
-  /** Called after the scroll happens so the owner can clear the flag. */
+  /**
+   * Called when the pin ends (the layout settled, the user scrolled, or the row unmounted mid-pin)
+   * so the owner can clear the flag.
+   */
   onScrollIntoView?: () => void;
   /** Handed only to Prometheus editors, the one datasource that implements it. */
   queryEditorInsertion?: QueryEditorInsertionRegistrationV1;
