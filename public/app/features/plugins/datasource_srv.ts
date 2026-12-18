@@ -33,6 +33,7 @@ import {
   instanceSettings as expressionInstanceSettings,
 } from 'app/features/expressions/ExpressionDatasource';
 import { ExpressionDatasourceUID } from 'app/features/expressions/types';
+import { ALL_VARIABLE_VALUE } from 'app/features/variables/constants';
 
 import { pluginImporter } from './importer/pluginImporter';
 
@@ -287,6 +288,10 @@ export class DatasourceSrv implements DataSourceService {
           // If the ds variable have multiple selected datasources
           // We will use the first one
           dsValue = dsValue[0];
+        }
+        // When "All" is selected, use the first real option so the variable still appears in the list
+        if (dsValue === ALL_VARIABLE_VALUE) {
+          dsValue = variable.options.find((o) => o.value !== ALL_VARIABLE_VALUE)?.value ?? dsValue;
         }
         const dsSettings =
           !Array.isArray(dsValue) && (this.settingsMapByName[dsValue] || this.getDataSourceSettingsByUid(dsValue));

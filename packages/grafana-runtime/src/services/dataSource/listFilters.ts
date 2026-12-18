@@ -84,7 +84,11 @@ export function applyFilters(filters: GetDataSourceInstanceListFilters = {}): Da
         item = getDefaultListItem();
       } else {
         const value = variable.current.value;
-        const dsValue = Array.isArray(value) ? value[0] : value;
+        let dsValue: string | string[] = Array.isArray(value) ? value[0] : value;
+        // When "All" is selected, use the first real option so the variable still appears in the list
+        if (dsValue === '$__all') {
+          dsValue = variable.options.find((o) => o.value !== '$__all')?.value ?? dsValue;
+        }
         item = typeof dsValue === 'string' ? (getListItemByName(dsValue) ?? getListItemByUid(dsValue)) : undefined;
       }
       if (item) {

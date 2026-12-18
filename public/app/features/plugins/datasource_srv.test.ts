@@ -945,6 +945,12 @@ describe('getList parity: DatasourceSrv.getList vs getDataSourceInstanceList', (
       { type: 'datasource', name: 'datasource', current: { value: 'BBB' } },
       { type: 'datasource', name: 'datasourceByUid', current: { value: 'uid-code-DDDD' } },
       { type: 'datasource', name: 'datasourceDefault', current: { value: 'default' } },
+      {
+        type: 'datasource',
+        name: 'datasourceAll',
+        current: { value: ['$__all'] },
+        options: [{ value: '$__all' }, { value: 'Prometheus' }, { value: 'DDDD' }],
+      },
     ],
     replace: (v: string) => v,
   } as unknown as TemplateSrv;
@@ -1060,6 +1066,16 @@ describe('getList parity: DatasourceSrv.getList vs getDataSourceInstanceList', (
     expect((await getDefaultDataSourceInstanceListItem(asyncList))?.uid).toBe(
       legacyList.find((ds) => ds.isDefault)?.uid
     );
+  });
+
+  it('lists a multi-value datasource variable set to All, typed from its first option', async () => {
+    const legacyItem = legacySrv.getList({ variables: true }).find((ds) => ds.name === '${datasourceAll}');
+    const asyncItem = (await getDataSourceInstanceList({ variables: true })).find(
+      (ds) => ds.name === '${datasourceAll}'
+    );
+
+    expect(legacyItem?.type).toBe('prometheus');
+    expect(asyncItem?.type).toBe('prometheus');
   });
 });
 
