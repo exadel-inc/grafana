@@ -457,6 +457,7 @@
       "label-value": "Value"
     },
     "alert-instance-extension-point": {
+      "aria-label-actions": "Actions",
       "n-contact-points_one": "{{count}} contact point",
       "n-contact-points_other": "{{count}} contact points",
       "view-route_one": "View route",

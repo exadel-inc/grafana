@@ -2,13 +2,14 @@ import * as React from 'react';
 import { useMemo } from 'react';
 
 import { AlertLabels } from '@grafana/alerting/unstable';
-import { dateTime } from '@grafana/data';
+import { PluginExtensionPoints, dateTime } from '@grafana/data';
 import { t } from '@grafana/i18n';
 import { Stack } from '@grafana/ui';
 import { type Alert, type CombinedRule, type PaginationProps } from 'app/types/unified-alerting';
 
 import { alertInstanceKey, prometheusRuleType } from '../../utils/rules';
 import { DynamicTable, type DynamicTableColumnProps, type DynamicTableItemProps } from '../DynamicTable';
+import { AlertInstanceExtensionPoint } from '../extensions/AlertInstanceExtensionPoint';
 
 import { AlertInstanceDetails } from './AlertInstanceDetails';
 import { AlertInstanceNotificationAction } from './AlertInstanceNotificationAction';
@@ -99,6 +100,18 @@ export const AlertInstancesTable = ({
           } satisfies AlertTableColumnProps,
         ]
       : []),
+    {
+      id: 'plugin-actions',
+      label: '',
+      renderCell: ({ data: { alert, rule } }) => (
+        <AlertInstanceExtensionPoint
+          rule={rule}
+          instance={alert}
+          extensionPointId={PluginExtensionPoints.AlertInstanceAction}
+        />
+      ),
+      size: '40px',
+    },
   ];
 
   return (
