@@ -189,10 +189,17 @@ const reducer = async (action: Action, state: GraphiteQueryEditorState): Promise
 
 export const createStore = (onChange: (state: GraphiteQueryEditorState) => void) => {
   let state = {} as GraphiteQueryEditorState;
+  let pending: Promise<void> = Promise.resolve();
 
-  const dispatch = async (action: AnyAction) => {
-    state = await reducer(action, state);
-    onChange(state);
+  // Actions are processed one at a time: the reducer is async (e.g. init waits for function definitions),
+  // so running them concurrently lets a later action read or publish state before init has populated it.
+  const dispatch = (action: AnyAction) => {
+    const result = pending.then(async () => {
+      state = await reducer(action, state);
+      onChange(state);
+    });
+    pending = result.catch(() => {});
+    return result;
   };
 
   return dispatch;
