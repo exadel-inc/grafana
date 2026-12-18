@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"os"
 	"slices"
 	"strings"
 
@@ -55,7 +56,37 @@ func (c *ContextCommandLine) HomePath() string { return c.String("homepath") }
 
 func (c *ContextCommandLine) ConfigFile() string { return c.String("config") }
 
+/*
+The plugin directory is determined in the following order:
+1. --pluginsDir flag, or the GF_PLUGIN_DIR environment variable
+2. cfg:paths.plugins command line override
+3. GF_PATHS_PLUGINS environment variable
+4. cfg:default.paths.plugins command line override
+5. the --pluginsDir default value
+Steps 2-4 mirror the precedence `grafana server` uses for paths.plugins.
+**/
+
 func (c *ContextCommandLine) PluginDirectory() string {
+	if c.IsSet("pluginsDir") {
+		return c.String("pluginsDir")
+	}
+
+	overrides := map[string]string{}
+	for _, arg := range append(strings.Split(c.String("configOverrides"), " "), c.Args().Slice()...) {
+		if key, value, ok := strings.Cut(strings.TrimPrefix(arg, "cfg:"), "="); ok && strings.HasPrefix(arg, "cfg:") {
+			overrides[key] = value
+		}
+	}
+
+	if dir, ok := overrides["paths.plugins"]; ok {
+		return dir
+	}
+	if dir, ok := os.LookupEnv(setting.EnvKey("paths", "plugins")); ok {
+		return dir
+	}
+	if dir, ok := overrides["default.paths.plugins"]; ok {
+		return dir
+	}
 	return c.String("pluginsDir")
 }
 
