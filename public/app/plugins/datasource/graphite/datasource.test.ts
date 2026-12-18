@@ -1,5 +1,5 @@
 import { isArray } from 'lodash';
-import { type Observable, of } from 'rxjs';
+import { lastValueFrom, type Observable, of, throwError } from 'rxjs';
 
 import {
   type AbstractLabelMatcher,
@@ -699,6 +699,15 @@ describe('graphiteDatasource', () => {
           ],
         },
       });
+    });
+  });
+
+  describe('doGraphiteRequest', () => {
+    it('should rethrow cancelled requests unchanged', async () => {
+      const cancelledError = { cancelled: true, data: null, status: -1, statusText: 'Request was aborted', config: {} };
+      fetchMock.mockImplementation(() => throwError(() => cancelledError));
+
+      await expect(lastValueFrom(ctx.ds.doGraphiteRequest({ url: '/render' }))).rejects.toBe(cancelledError);
     });
   });
 

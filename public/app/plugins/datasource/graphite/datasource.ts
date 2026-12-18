@@ -30,6 +30,7 @@ import {
   type FetchResponse,
   getBackendSrv,
   getTemplateSrv,
+  isFetchError,
   type TemplateSrv,
 } from '@grafana/runtime';
 import { type TimeZone } from '@grafana/schema';
@@ -1179,6 +1180,9 @@ export class GraphiteDatasource
       .fetch<T>(options)
       .pipe(
         catchError((err) => {
+          if (isFetchError(err) && err.cancelled) {
+            return throwError(() => err);
+          }
           return throwError(() => {
             const reduced = reduceError(err);
             return new Error(`${reduced.data.message}`);
