@@ -1,4 +1,11 @@
-import { locationUtil, SetPanelAttentionEvent, LegacyGraphHoverClearEvent, dateTime, store } from '@grafana/data';
+import {
+  AppEvents,
+  locationUtil,
+  SetPanelAttentionEvent,
+  LegacyGraphHoverClearEvent,
+  dateTime,
+  store,
+} from '@grafana/data';
 import { t } from '@grafana/i18n';
 import { config, locationService } from '@grafana/runtime';
 import { behaviors, sceneGraph, type VizPanel } from '@grafana/scenes';
@@ -370,6 +377,15 @@ export function setupKeyboardShortcuts(scene: DashboardScene) {
       },
     });
   }
+
+  // Kiosk mode is synced from the URL by AppChrome, which this scene has no direct access to
+  keybindings.addBinding({
+    key: 'd k',
+    onTrigger: () => {
+      appEvents.emit(AppEvents.alertInfo, [t('navigation.kiosk.tv-alert', 'Press ESC to exit kiosk mode')]);
+      locationService.partial({ kiosk: true });
+    },
+  });
 
   // collapse all rows
   keybindings.addBinding({
