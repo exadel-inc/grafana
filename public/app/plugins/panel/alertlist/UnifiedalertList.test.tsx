@@ -11,6 +11,7 @@ import {
   ThresholdsMode,
 } from '@grafana/data';
 import { config, TimeRangeUpdatedEvent, usePluginLinks } from '@grafana/runtime';
+import { VariableFormatID } from '@grafana/schema';
 import { BigValueColorMode } from '@grafana/ui';
 import * as dataSourcesForRulesModule from 'app/features/alerting/unified/hooks/useDataSourcesForRules';
 import { setupMswServer } from 'app/features/alerting/unified/mockApi';
@@ -229,7 +230,7 @@ describe('UnifiedAlertList', () => {
     const labelsElement = await byRole('list', { name: 'Labels' }).find();
     expect(await byRole('listitem').find(labelsElement)).toHaveTextContent('severitycritical');
 
-    expect(replaceVarsSpy).toHaveBeenLastCalledWith('$label');
+    expect(replaceVarsSpy).toHaveBeenLastCalledWith('$label', undefined, VariableFormatID.Pipe);
     expect(filterAlertsSpy).toHaveBeenLastCalledWith(
       expect.objectContaining({
         alertInstanceLabelFilter: 'severity=critical',
