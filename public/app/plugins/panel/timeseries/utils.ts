@@ -10,6 +10,8 @@ import {
   cacheFieldDisplayNames,
   applyNullInsertThreshold,
   nullToValue,
+  isLikelyAscendingVector,
+  sortDataFrame,
 } from '@grafana/data';
 import { convertFieldType } from '@grafana/data/internal';
 import { t } from '@grafana/i18n';
@@ -156,6 +158,12 @@ export function prepareGraphableFields(
   const frames: DataFrame[] = [];
 
   for (let frame of series) {
+    // the plot sorts frames when joining them, but legend calcs (first/last) read these frames directly
+    const timeFieldIdx = useNumericX ? -1 : frame.fields.findIndex((f) => f.type === FieldType.time);
+    if (timeFieldIdx !== -1 && !isLikelyAscendingVector(frame.fields[timeFieldIdx].values)) {
+      frame = sortDataFrame(frame, timeFieldIdx);
+    }
+
     const fields: Field[] = [];
 
     let hasTimeField = false;

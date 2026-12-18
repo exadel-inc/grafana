@@ -39,6 +39,19 @@ describe('prepare timeseries graph', () => {
     expect(field!.values).toBe(values);
   });
 
+  it('sorts frames with descending time so first/last legend calcs match the plot', () => {
+    const df = createDataFrame({
+      fields: [
+        { name: 'time', type: FieldType.time, values: [3000, 2000, 1000] },
+        { name: 'a', type: FieldType.number, values: [30, 20, 10] },
+      ],
+    });
+    const { frames } = prepareGraphableFields([df], createTheme());
+
+    expect(frames[0].fields[0].values).toEqual([1000, 2000, 3000]);
+    expect(frames[0].fields[1].values).toEqual([10, 20, 30]);
+  });
+
   it('requires a number or boolean value', () => {
     const input = [
       toDataFrame({
