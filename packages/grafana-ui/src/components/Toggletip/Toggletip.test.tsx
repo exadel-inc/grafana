@@ -282,4 +282,54 @@ describe('Toggletip', () => {
 
     expect(getComputedStyle(outsideButton).cssText).toStrictEqual(getComputedStyle(insideButton).cssText);
   });
+
+  it('should keep the onClick handler of the child', async () => {
+    const onClick = jest.fn();
+    render(
+      <Toggletip content="Tooltip text">
+        <button type="button" onClick={onClick}>
+          Click me!
+        </button>
+      </Toggletip>
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Click me!' }));
+
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('toggletip-content')).toBeInTheDocument();
+  });
+
+  it('should only add a tabIndex when the child is not natively focusable', () => {
+    render(
+      <>
+        <Toggletip content="Tooltip text">
+          <button type="button">Native</button>
+        </Toggletip>
+        <Toggletip content="Tooltip text">
+          <span>Span</span>
+        </Toggletip>
+      </>
+    );
+
+    expect(screen.getByRole('button', { name: 'Native' })).not.toHaveAttribute('tabindex');
+    expect(screen.getByRole('button', { name: 'Native' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByText('Span')).toHaveAttribute('tabindex', '0');
+  });
+
+  it('should not add trigger props to the child when `triggerProps` is false', async () => {
+    const onClick = jest.fn();
+    render(
+      <Toggletip content="Tooltip text" show={false} triggerProps={false}>
+        <span onClick={onClick}>Anchor</span>
+      </Toggletip>
+    );
+
+    const anchor = screen.getByText('Anchor');
+    expect(anchor).not.toHaveAttribute('tabindex');
+    expect(anchor).not.toHaveAttribute('aria-expanded');
+
+    await userEvent.click(anchor);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('toggletip-content')).not.toBeInTheDocument();
+  });
 });
