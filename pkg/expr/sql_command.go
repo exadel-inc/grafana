@@ -220,8 +220,9 @@ func (gr *SQLCommand) Execute(ctx context.Context, now time.Time, vars mathexp.V
 	gr.logger.Debug("Done Executing query", "query", gr.query, "rows", frame.Rows())
 
 	if frame.Rows() == 0 {
+		// Per the dataplane contract (and as alerting requires), no data is a frame without fields.
 		rsp.Values = mathexp.Values{
-			mathexp.NoData{Frame: frame},
+			mathexp.NoData{Frame: data.NewFrame(frame.Name)},
 		}
 		return rsp, nil
 	}
