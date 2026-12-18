@@ -892,6 +892,39 @@ func TestDatasourceToExternalAMcfg(t *testing.T) {
 			},
 		},
 		{
+			name: "datasource with CA cert",
+			datasource: &datasources.DataSource{
+				URL:   "https://localhost:9093",
+				OrgID: 1,
+				Type:  datasources.DS_ALERTMANAGER,
+				JsonData: simplejson.NewFromAny(map[string]any{
+					"tlsAuthWithCACert": true,
+				}),
+				SecureJsonData: map[string][]byte{
+					"tlsCACert": []byte("ca-cert-content"),
+				},
+			},
+			expected: ExternalAMcfg{
+				URL:       "https://localhost:9093",
+				TLSCACert: "ca-cert-content",
+			},
+		},
+		{
+			name: "datasource with CA cert stored but tlsAuthWithCACert disabled",
+			datasource: &datasources.DataSource{
+				URL:      "https://localhost:9093",
+				OrgID:    1,
+				Type:     datasources.DS_ALERTMANAGER,
+				JsonData: simplejson.NewFromAny(map[string]any{}),
+				SecureJsonData: map[string][]byte{
+					"tlsCACert": []byte("ca-cert-content"),
+				},
+			},
+			expected: ExternalAMcfg{
+				URL: "https://localhost:9093",
+			},
+		},
+		{
 			name: "tlsAuth enabled but SecureJsonData is nil - should error",
 			datasource: &datasources.DataSource{
 				URL:   "https://localhost:9093",
@@ -1055,6 +1088,7 @@ func TestExternalAMcfg_SHA256(t *testing.T) {
 		InsecureSkipVerify: true,
 		TLSClientCert:      "client-cert-content",
 		TLSClientKey:       "client-key-content",
+		TLSCACert:          "ca-cert-content",
 	}
 	goldenHash := goldenCfg.SHA256()
 
@@ -1109,6 +1143,14 @@ func TestExternalAMcfg_SHA256(t *testing.T) {
 			name: "mutate TLSClientKey - hash should change",
 			mutateFn: func(cfg ExternalAMcfg) ExternalAMcfg {
 				cfg.TLSClientKey = "different-key"
+				return cfg
+			},
+			shouldDiffer: true,
+		},
+		{
+			name: "mutate TLSCACert - hash should change",
+			mutateFn: func(cfg ExternalAMcfg) ExternalAMcfg {
+				cfg.TLSCACert = "different-ca"
 				return cfg
 			},
 			shouldDiffer: true,
