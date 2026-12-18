@@ -235,6 +235,43 @@ describe('MixedDatasource', () => {
     });
   });
 
+  it('should apply each data source filterQuery and skip data sources with no remaining queries', async () => {
+    const dsA = (await datasourceSrv.get('A')) as MockObservableDataSourceApi;
+    const dsD = (await datasourceSrv.get('D')) as MockObservableDataSourceApi;
+    const querySpyA = jest.spyOn(dsA, 'query');
+    const querySpyD = jest.spyOn(dsD, 'query');
+    dsA.filterQuery = (q) => !q.hide;
+    dsD.filterQuery = (q) => !q.hide;
+
+    try {
+      const ds = new MixedDatasource({} as DataSourceInstanceSettings);
+      const request = {
+        targets: [
+          { refId: 'QA', datasource: { uid: 'A' } },
+          { refId: 'QA2', datasource: { uid: 'A' }, hide: true },
+          { refId: 'QD', datasource: { uid: 'D' }, hide: true },
+        ],
+      } as DataQueryRequest;
+
+      await expect(ds.query(request)).toEmitValuesWith((results) => {
+        expect(results).toHaveLength(1);
+        expect(results[0].data).toEqual(['AAAA']);
+        expect(results[0].state).toBe(LoadingState.Done);
+      });
+      expect(querySpyA.mock.calls[0][0].targets.map((t) => t.refId)).toEqual(['QA']);
+      expect(querySpyD).not.toHaveBeenCalled();
+
+      await expect(
+        ds.query({ targets: [{ refId: 'QD', datasource: { uid: 'D' }, hide: true }] } as DataQueryRequest)
+      ).toEmitValuesWith((results) => {
+        expect(results).toEqual([{ data: [], state: LoadingState.Done }]);
+      });
+    } finally {
+      delete dsA.filterQuery;
+      delete dsD.filterQuery;
+    }
+  });
+
   it('should not return the error for the second time', async () => {
     const ds = new MixedDatasource({} as DataSourceInstanceSettings);
     const request = {
