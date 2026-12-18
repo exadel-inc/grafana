@@ -2,13 +2,16 @@ import { type Unsubscribable } from 'rxjs';
 
 import { LoadingState } from '@grafana/data';
 import {
-  SceneDataTransformer,
+  type SceneDataState,
   SceneObjectBase,
+  type SceneObject,
   type SceneObjectState,
   SceneQueryRunner,
   VizPanel,
 } from '@grafana/scenes';
 import { SHARED_DASHBOARD_QUERY } from 'app/plugins/datasource/dashboard/constants';
+import { getSourceDataProvider } from 'app/plugins/datasource/dashboard/datasource';
+import { type DashboardQuery } from 'app/plugins/datasource/dashboard/types';
 import { MIXED_DATASOURCE_NAME } from 'app/plugins/datasource/mixed/MixedDataSource';
 
 import { findVizPanelByKey } from '../utils/findVizPanel';
@@ -30,6 +33,8 @@ interface DashboardDatasourceBehaviourState extends SceneObjectState {}
 // streaming keep re-running immediately.
 const CHAINED_FORWARD_RERUN_COALESCE_MS = 100;
 
+const isTerminal = (state?: LoadingState) => state === LoadingState.Done || state === LoadingState.Error;
+
 export class DashboardDatasourceBehaviour extends SceneObjectBase<DashboardDatasourceBehaviourState> {
   private prevRequestIds: Map<number, string> = new Map();
   private coalescedRerunTimeout?: ReturnType<typeof setTimeout>;
@@ -47,13 +52,39 @@ export class DashboardDatasourceBehaviour extends SceneObjectBase<DashboardDatas
       throw new Error('DashboardDatasourceBehaviour must be attached to a SceneQueryRunner');
     }
 
-    if (!this.containsDashboardDSQueries(queryRunner)) {
-      return;
-    }
-
     try {
       dashboard = getDashboardSceneFor(queryRunner);
     } catch {
+      return;
+    }
+
+    let cleanup: (() => void) | undefined;
+    const subscribe = () => {
+      cleanup?.();
+      cleanup = this._handleQueries(queryRunner, dashboard, subscribe);
+    };
+
+    subscribe();
+
+    // Queries decide which panels and which provider (raw or transformed) we observe.
+    const queriesSub = queryRunner.subscribeToState((newState, prevState) => {
+      if (newState.queries !== prevState.queries) {
+        subscribe();
+      }
+    });
+
+    return () => {
+      queriesSub.unsubscribe();
+      cleanup?.();
+    };
+  }
+
+  /**
+   * Handles dashboard datasource queries by tracking all referenced panels.
+   * Supports single or multiple queries with library panels and transformers.
+   */
+  private _handleQueries(queryRunner: SceneQueryRunner, dashboard: DashboardScene, resubscribe: () => void) {
+    if (!this.containsDashboardDSQueries(queryRunner)) {
       return;
     }
 
@@ -65,37 +96,23 @@ export class DashboardDatasourceBehaviour extends SceneObjectBase<DashboardDatas
      *    refId: "A"
      *   }
      */
-    const dashboardDsQueries = queryRunner.state.queries.filter((query) => query.panelId !== undefined);
+    const dashboardQueries: DashboardQuery[] = queryRunner.state.queries.filter((query) => query.panelId !== undefined);
 
-    if (dashboardDsQueries.length === 0) {
+    if (dashboardQueries.length === 0) {
       return;
     }
 
-    return this._handleQueries(dashboardDsQueries, queryRunner, dashboard);
-  }
-
-  /**
-   * Handles dashboard datasource queries by tracking all referenced panels.
-   * Supports single or multiple queries with library panels and transformers.
-   */
-  private _handleQueries(
-    dashboardQueries: Array<{ panelId?: number; [key: string]: unknown }>,
-    queryRunner: SceneQueryRunner,
-    dashboard: DashboardScene
-  ): () => void {
-    const libraryPanelSubs: Unsubscribable[] = [];
-    const transformerSubs: Unsubscribable[] = [];
+    const subs: Unsubscribable[] = [];
+    // A consumer can reference the same source raw and transformed, so subscribe once per provider.
+    const subscribedProviders = new Set<SceneObject>();
     let shouldRunQueries = false;
 
-    // Loop through ALL dashboard queries to track each panel
-    for (const dashboardQuery of dashboardQueries) {
-      const panelId = dashboardQuery.panelId;
+    for (const { panelId, withTransforms } of dashboardQueries) {
       if (panelId === undefined) {
         continue;
       }
 
-      const vizKey = getVizPanelKeyForPanelId(panelId);
-      const sourcePanel = findVizPanelByKey(dashboard, vizKey);
+      const sourcePanel = findVizPanelByKey(dashboard, getVizPanelKeyForPanelId(panelId));
 
       if (!(sourcePanel instanceof VizPanel)) {
         continue;
@@ -105,14 +122,17 @@ export class DashboardDatasourceBehaviour extends SceneObjectBase<DashboardDatas
       const libraryPanelBehaviour = getLibraryPanelBehavior(sourcePanel);
 
       if (libraryPanelBehaviour && !libraryPanelBehaviour.state.isLoaded) {
-        const sub = libraryPanelBehaviour.subscribeToState((newLibPanel) => {
-          this.handleLibPanelStateUpdates(newLibPanel, queryRunner, sourcePanel);
-        });
-        libraryPanelSubs.push(sub);
-        continue; // Don't process transformers until library panel is loaded
+        if (!subscribedProviders.has(libraryPanelBehaviour)) {
+          subscribedProviders.add(libraryPanelBehaviour);
+          subs.push(
+            libraryPanelBehaviour.subscribeToState((newLibPanel) => {
+              this.handleLibPanelStateUpdates(newLibPanel, queryRunner, sourcePanel, resubscribe);
+            })
+          );
+        }
+        continue; // Don't subscribe to the source until the library panel is loaded
       }
 
-      // Subscribe to transformer changes for this panel
       const sourcePanelQueryRunner = getQueryRunnerFor(sourcePanel);
 
       if (!sourcePanelQueryRunner) {
@@ -127,18 +147,24 @@ export class DashboardDatasourceBehaviour extends SceneObjectBase<DashboardDatas
         shouldRunQueries = true;
       }
 
+      // Observe the same provider the datasource reads from, so raw consumers are not re-run by
+      // transformation-only changes nor delayed by slow transformations.
+      const sourceProvider = getSourceDataProvider(sourcePanel, withTransforms);
+
+      if (!sourceProvider || subscribedProviders.has(sourceProvider)) {
+        continue;
+      }
+      subscribedProviders.add(sourceProvider);
+
       // Only re-run if there's actually new data to process.
       // We trigger when:
       // 1. requestId changed (new query completed)
       // 2. isStreaming (continuous data updates)
       // 3. a terminal -> terminal (Done/Error) transition: a chained dashboard-DS
-      //    source forwarded fresh data under an unchanged requestId. A cancel
-      //    (Loading -> Done) is excluded since oldState is not terminal.
-      const isTerminal = (state?: LoadingState) => state === LoadingState.Done || state === LoadingState.Error;
-      const onSourceDataChange = (
-        newState: { data?: typeof sourcePanelQueryRunner.state.data },
-        oldState: { data?: typeof sourcePanelQueryRunner.state.data }
-      ) => {
+      //    source forwarded fresh data, or the source transformer reprocessed, under an
+      //    unchanged requestId. A cancel (Loading -> Done) is excluded since oldState is
+      //    not terminal.
+      const onSourceDataChange = (newState: SceneDataState, oldState: SceneDataState) => {
         const newRequestId = newState.data?.request?.requestId;
         const oldRequestId = oldState.data?.request?.requestId;
         const hasNewRequest = newRequestId !== oldRequestId;
@@ -163,26 +189,7 @@ export class DashboardDatasourceBehaviour extends SceneObjectBase<DashboardDatas
         }
       };
 
-      const dataTransformer = sourcePanelQueryRunner.parent;
-
-      // A transformer can reprocess without its source re-querying - a variable used inside a
-      // transformation, an edit, a plugin's transformations resolving - so it needs its own
-      // subscription whether or not its user transformation list is currently empty.
-      if (dataTransformer instanceof SceneDataTransformer) {
-        // In mixed DS scenario we complete the observable and merge data, so on a variable change
-        // the data transformer will emit but there will be no subscription and thus no visual update
-        // on the panel. Similar thing happens when going to edit mode and back, where we unsubscribe and
-        // since we never re-run the query, only reprocess the transformations, the panel will not update.
-        const transformerSub = dataTransformer.subscribeToState(onSourceDataChange);
-        transformerSubs.push(transformerSub);
-      } else {
-        // Source panel's provider is a bare query runner with no transformer above it. Subscribe to
-        // it so we re-run when the source panel's data updates (e.g. after variable resolution or
-        // time range change). Without this, the dashboard-datasource panel can read stale data
-        // when it runs before the source panels complete and never updates.
-        const queryRunnerSub = sourcePanelQueryRunner.subscribeToState(onSourceDataChange);
-        transformerSubs.push(queryRunnerSub);
-      }
+      subs.push(sourceProvider.subscribeToState(onSourceDataChange));
     }
 
     // If any panel's data changed since last activation, run queries
@@ -196,29 +203,25 @@ export class DashboardDatasourceBehaviour extends SceneObjectBase<DashboardDatas
       this.cancelCoalescedRerun();
 
       // Store all current requestIds before cleanup
-      for (const dashboardQuery of dashboardQueries) {
-        const panelId = dashboardQuery.panelId;
+      for (const { panelId } of dashboardQueries) {
         if (panelId === undefined) {
           continue;
         }
 
-        const vizKey = getVizPanelKeyForPanelId(panelId);
-        const sourcePanel = findVizPanelByKey(dashboard, vizKey);
+        const sourcePanel = findVizPanelByKey(dashboard, getVizPanelKeyForPanelId(panelId));
 
         if (!(sourcePanel instanceof VizPanel)) {
           continue;
         }
 
-        const sourcePanelQueryRunner = getQueryRunnerFor(sourcePanel);
-        const requestId = sourcePanelQueryRunner?.state.data?.request?.requestId;
+        const requestId = getQueryRunnerFor(sourcePanel)?.state.data?.request?.requestId;
 
         if (requestId) {
           this.prevRequestIds.set(panelId, requestId);
         }
       }
 
-      libraryPanelSubs.forEach((sub) => sub.unsubscribe());
-      transformerSubs.forEach((sub) => sub.unsubscribe());
+      subs.forEach((sub) => sub.unsubscribe());
     };
   }
 
@@ -251,7 +254,8 @@ export class DashboardDatasourceBehaviour extends SceneObjectBase<DashboardDatas
   private handleLibPanelStateUpdates(
     newLibPanel: LibraryPanelBehaviorState,
     dashboardDsQueryRunner: SceneQueryRunner,
-    sourcePanel: VizPanel
+    sourcePanel: VizPanel,
+    resubscribe: () => void
   ) {
     if (newLibPanel && newLibPanel?.isLoaded) {
       const libPanelQueryRunner = getQueryRunnerFor(sourcePanel);
@@ -259,6 +263,8 @@ export class DashboardDatasourceBehaviour extends SceneObjectBase<DashboardDatas
       if (!(libPanelQueryRunner instanceof SceneQueryRunner)) {
         throw new Error('Could not find SceneQueryRunner for library panel');
       }
+      // Replace the pending library-panel subscription with one on the loaded panel's provider.
+      resubscribe();
       dashboardDsQueryRunner.runQueries();
     }
   }

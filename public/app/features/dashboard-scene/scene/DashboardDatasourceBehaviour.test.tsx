@@ -923,11 +923,13 @@ describe('DashboardDatasourceBehaviour', () => {
               datasource: { uid: SHARED_DASHBOARD_QUERY },
               refId: 'A',
               panelId: 1,
+              withTransforms: true,
             },
             {
               datasource: { uid: SHARED_DASHBOARD_QUERY },
               refId: 'B',
               panelId: 2,
+              withTransforms: true,
             },
           ],
           $behaviors: [new DashboardDatasourceBehaviour({})],
@@ -1006,6 +1008,7 @@ describe('DashboardDatasourceBehaviour', () => {
               datasource: { uid: SHARED_DASHBOARD_QUERY },
               refId: 'B',
               panelId: 1,
+              withTransforms: true,
             },
           ],
           $behaviors: [new DashboardDatasourceBehaviour({})],
@@ -1077,7 +1080,7 @@ describe('DashboardDatasourceBehaviour', () => {
           transformations: [],
           $data: new SceneQueryRunner({
             datasource: { uid: MIXED_DATASOURCE_NAME },
-            queries: [{ datasource: { uid: SHARED_DASHBOARD_QUERY }, refId: 'B', panelId: 1 }],
+            queries: [{ datasource: { uid: SHARED_DASHBOARD_QUERY }, refId: 'B', panelId: 1, withTransforms: true }],
             $behaviors: [new DashboardDatasourceBehaviour({})],
           }),
         }),
@@ -1139,6 +1142,148 @@ describe('DashboardDatasourceBehaviour', () => {
     });
   });
 
+  describe('withTransforms subscription mode', () => {
+    let sourceTransformer: SceneDataTransformer;
+    let sourceQueryRunner: SceneQueryRunner;
+    let queryRunner: SceneQueryRunner;
+    let spy: jest.SpyInstance;
+    let deactivate: (() => void) | undefined;
+
+    const doneData = (requestId: string, length = 0): PanelData => ({
+      state: LoadingState.Done,
+      series: [{ fields: [], length }],
+      timeRange: getDefaultTimeRange(),
+      request: { requestId } as DataQueryRequest,
+    });
+
+    function setup(queries: DataQuery[], sourceBehaviors?: LibraryPanelBehavior[]) {
+      sourceQueryRunner = new SceneQueryRunner({
+        datasource: { uid: 'grafana' },
+        queries: [{ refId: 'A', queryType: 'randomWalk' }],
+      });
+      sourceTransformer = new SceneDataTransformer({
+        transformations: [{ id: 'transformA', options: {} }],
+        $data: sourceQueryRunner,
+      });
+      const sourcePanel = new VizPanel({
+        title: 'Panel A',
+        pluginId: 'table',
+        key: 'panel-1',
+        $behaviors: sourceBehaviors,
+        $data: sourceTransformer,
+      });
+      queryRunner = new SceneQueryRunner({
+        datasource: { uid: MIXED_DATASOURCE_NAME },
+        queries,
+        $behaviors: [new DashboardDatasourceBehaviour({})],
+      });
+      new DashboardScene({
+        title: 'hello',
+        uid: 'dash-1',
+        meta: { canEdit: true },
+        body: DefaultGridLayoutManager.fromVizPanels([
+          sourcePanel,
+          new VizPanel({ title: 'Panel B', pluginId: 'table', key: 'panel-2', $data: queryRunner }),
+        ]),
+      });
+      spy = jest.spyOn(queryRunner, 'runQueries').mockImplementation();
+      deactivate = (queryRunner.state.$behaviors![0] as DashboardDatasourceBehaviour).activate();
+    }
+
+    afterEach(() => {
+      deactivate?.();
+      spy?.mockRestore();
+    });
+
+    it('does not rerun a raw consumer on transformation-only changes', () => {
+      setup([{ datasource: { uid: SHARED_DASHBOARD_QUERY }, refId: 'B', panelId: 1 } as DataQuery]);
+
+      sourceTransformer.setState({ data: doneData('r1') });
+      sourceTransformer.setState({ data: doneData('r2') });
+
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it('reruns a raw consumer when the source query runner updates, without waiting for transformations', () => {
+      setup([{ datasource: { uid: SHARED_DASHBOARD_QUERY }, refId: 'B', panelId: 1 } as DataQuery]);
+
+      sourceQueryRunner.setState({ data: doneData('r1') });
+
+      expect(sourceTransformer.state.data).toBeUndefined();
+      expect(spy).toHaveBeenCalledTimes(1);
+    });
+
+    it('reruns a transformed consumer when transformations reprocess under an unchanged requestId', async () => {
+      setup([
+        { datasource: { uid: SHARED_DASHBOARD_QUERY }, refId: 'B', panelId: 1, withTransforms: true } as DataQuery,
+      ]);
+
+      sourceQueryRunner.setState({ data: doneData('r1') });
+      expect(spy).not.toHaveBeenCalled();
+
+      sourceTransformer.setState({ data: doneData('r1') });
+      expect(spy).toHaveBeenCalledTimes(1);
+
+      sourceTransformer.setState({ data: doneData('r1', 5) });
+      await new Promise((r) => setTimeout(r, 150));
+
+      expect(spy).toHaveBeenCalledTimes(2);
+    });
+
+    it('subscribes once per source/provider pair when a source is referenced in both modes', () => {
+      setup([
+        { datasource: { uid: SHARED_DASHBOARD_QUERY }, refId: 'B', panelId: 1 } as DataQuery,
+        { datasource: { uid: SHARED_DASHBOARD_QUERY }, refId: 'C', panelId: 1 } as DataQuery,
+        { datasource: { uid: SHARED_DASHBOARD_QUERY }, refId: 'D', panelId: 1, withTransforms: true } as DataQuery,
+      ]);
+
+      sourceQueryRunner.setState({ data: doneData('r1') });
+      expect(spy).toHaveBeenCalledTimes(1);
+
+      sourceTransformer.setState({ data: doneData('r2') });
+      expect(spy).toHaveBeenCalledTimes(2);
+    });
+
+    it('moves the subscription when the consumer switches mode, leaving no stale subscription', () => {
+      setup([{ datasource: { uid: SHARED_DASHBOARD_QUERY }, refId: 'B', panelId: 1 } as DataQuery]);
+
+      queryRunner.setState({
+        queries: [
+          { datasource: { uid: SHARED_DASHBOARD_QUERY }, refId: 'B', panelId: 1, withTransforms: true } as DataQuery,
+        ],
+      });
+      sourceQueryRunner.setState({ data: doneData('r1') });
+      expect(spy).not.toHaveBeenCalled();
+
+      sourceTransformer.setState({ data: doneData('r2') });
+      expect(spy).toHaveBeenCalledTimes(1);
+
+      deactivate?.();
+      deactivate = undefined;
+      sourceTransformer.setState({ data: doneData('r3') });
+      sourceQueryRunner.setState({ data: doneData('r4') });
+      expect(spy).toHaveBeenCalledTimes(1);
+    });
+
+    it('subscribes to the source once its library panel loads', () => {
+      const libPanelBehavior = new LibraryPanelBehavior({ isLoaded: false, uid: 'lib-1', name: 'Lib' });
+      setup([{ datasource: { uid: SHARED_DASHBOARD_QUERY }, refId: 'B', panelId: 1 } as DataQuery], [libPanelBehavior]);
+
+      sourceQueryRunner.setState({ data: doneData('r1') });
+      expect(spy).not.toHaveBeenCalled();
+
+      libPanelBehavior.setState({ isLoaded: true });
+      expect(spy).toHaveBeenCalledTimes(1);
+
+      // The pending library-panel subscription is gone, so later library state changes do not rerun.
+      libPanelBehavior.setState({ isLoaded: true });
+      expect(spy).toHaveBeenCalledTimes(1);
+
+      sourceQueryRunner.setState({ data: doneData('r2') });
+      expect(spy).toHaveBeenCalledTimes(2);
+    });
+  });
+
   describe('Cancel and streaming scenarios', () => {
     it('Should NOT re-run query when source panel is cancelled (same requestId)', async () => {
       jest.spyOn(console, 'error').mockImplementation();
@@ -1169,6 +1314,7 @@ describe('DashboardDatasourceBehaviour', () => {
                 datasource: { uid: SHARED_DASHBOARD_QUERY },
                 refId: 'B',
                 panelId: 1,
+                withTransforms: true,
               },
             ],
             $behaviors: [new DashboardDatasourceBehaviour({})],
@@ -1251,6 +1397,7 @@ describe('DashboardDatasourceBehaviour', () => {
                 datasource: { uid: SHARED_DASHBOARD_QUERY },
                 refId: 'B',
                 panelId: 1,
+                withTransforms: true,
               },
             ],
             $behaviors: [new DashboardDatasourceBehaviour({})],
@@ -1330,6 +1477,7 @@ describe('DashboardDatasourceBehaviour', () => {
                 datasource: { uid: SHARED_DASHBOARD_QUERY },
                 refId: 'B',
                 panelId: 1,
+                withTransforms: true,
               },
             ],
             $behaviors: [new DashboardDatasourceBehaviour({})],
@@ -1421,6 +1569,7 @@ describe('DashboardDatasourceBehaviour', () => {
                 datasource: { uid: SHARED_DASHBOARD_QUERY },
                 refId: 'B',
                 panelId: 1,
+                withTransforms: true,
               },
             ],
             $behaviors: [new DashboardDatasourceBehaviour({})],
@@ -1502,7 +1651,7 @@ describe('DashboardDatasourceBehaviour', () => {
           transformations: [],
           $data: new SceneQueryRunner({
             datasource: { uid: MIXED_DATASOURCE_NAME },
-            queries: [{ datasource: { uid: SHARED_DASHBOARD_QUERY }, refId: 'B', panelId: 1 }],
+            queries: [{ datasource: { uid: SHARED_DASHBOARD_QUERY }, refId: 'B', panelId: 1, withTransforms: true }],
             $behaviors: [new DashboardDatasourceBehaviour({})],
           }),
         }),
@@ -1581,7 +1730,7 @@ describe('DashboardDatasourceBehaviour', () => {
           transformations: [],
           $data: new SceneQueryRunner({
             datasource: { uid: MIXED_DATASOURCE_NAME },
-            queries: [{ datasource: { uid: SHARED_DASHBOARD_QUERY }, refId: 'B', panelId: 1 }],
+            queries: [{ datasource: { uid: SHARED_DASHBOARD_QUERY }, refId: 'B', panelId: 1, withTransforms: true }],
             $behaviors: [new DashboardDatasourceBehaviour({})],
           }),
         }),

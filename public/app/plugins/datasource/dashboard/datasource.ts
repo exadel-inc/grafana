@@ -27,6 +27,7 @@ import {
   type SceneDataProvider,
   SceneDataTransformer,
   type SceneObject,
+  type VizPanel,
 } from '@grafana/scenes';
 import { findVizPanelByKey } from 'app/features/dashboard-scene/utils/findVizPanel';
 import { activateSceneObjectAndParentTree } from 'app/features/dashboard-scene/utils/utils';
@@ -59,6 +60,15 @@ function isSameRange(a: TimeRange | undefined, b: TimeRange | undefined): boolea
     return false;
   }
   return a.from.valueOf() === b.from.valueOf() && a.to.valueOf() === b.to.valueOf();
+}
+
+/**
+ * The provider a dashboard datasource query reads from: the source panel's transformed data when
+ * `withTransforms` is set, otherwise its raw query data.
+ */
+export function getSourceDataProvider(sourcePanel: VizPanel, withTransforms?: boolean): SceneDataProvider | undefined {
+  const provider = sourcePanel.state.$data;
+  return !withTransforms && provider instanceof SceneDataTransformer ? provider.state.$data : provider;
 }
 
 /**
@@ -100,11 +110,7 @@ export class DashboardDatasource extends DataSourceApi<DashboardQuery> {
       return of({ data: [], error: { message: 'Could not find source panel' } });
     }
 
-    let sourceDataProvider: SceneDataProvider | undefined = sourcePanel.state.$data;
-
-    if (!query.withTransforms && sourceDataProvider instanceof SceneDataTransformer) {
-      sourceDataProvider = sourceDataProvider.state.$data;
-    }
+    const sourceDataProvider = getSourceDataProvider(sourcePanel, query.withTransforms);
 
     if (!sourceDataProvider || !sourceDataProvider.getResultsStream) {
       return of({ data: [] });
