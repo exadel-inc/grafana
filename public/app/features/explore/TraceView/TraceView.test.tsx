@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
 import { Provider } from 'react-redux';
 
-import { type DataFrame, MutableDataFrame, type TraceSearchProps } from '@grafana/data';
+import { type DataFrame, dateTime, MutableDataFrame, type TraceSearchProps } from '@grafana/data';
 import { mockTimeRange } from '@grafana/plugin-ui/test';
 import {
   setPluginLinksHook,
@@ -342,6 +342,25 @@ describe('TraceView', () => {
       expect(store.getState().explore.panes.left?.panelsState.trace).toMatchObject({ spanId: childSpanId });
       expect(store.getState().explore.panes.left?.panelsState.trace?.expandSpan).toBeUndefined();
       expect(screen.getAllByText(/Span attributes/)).toHaveLength(2);
+    });
+
+    it('includes the pane time range in the deep link href', async () => {
+      const store = configureStore({
+        explore: {
+          ...initialExploreState,
+          panes: {
+            left: makeExplorePaneState({
+              range: { from: dateTime(1000), to: dateTime(2000), raw: { from: 'now-3h', to: 'now-2h' } },
+              panelsState: { trace: { spanId: childSpanId, expandSpan: true } },
+            }),
+          },
+        },
+      });
+      render(getTraceView([frameOld], undefined, childSpanId, true, store));
+      await screen.findByText('client-uuid-3');
+
+      const href = decodeURIComponent(screen.getByTitle('Deep link to this span').getAttribute('href') ?? '');
+      expect(href).toContain('"range":{"from":"now-3h","to":"now-2h"}');
     });
 
     it('clears the highlight created by expansion when its link target is removed', async () => {

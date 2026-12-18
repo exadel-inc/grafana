@@ -448,6 +448,7 @@ function useFocusSpanLink(options: {
   const query = useSelector((state) =>
     state.explore.panes[options.exploreId]?.queries.find((query) => query.refId === options.refId)
   );
+  const range = useSelector((state) => state.explore.panes[options.exploreId]?.range);
 
   const createFocusSpanLink = (traceId: string, spanId: string) => {
     const link: DataLink = {
@@ -481,6 +482,7 @@ function useFocusSpanLink(options: {
       link,
       internalLink: link.internal!,
       scopedVars: {},
+      range,
       // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
       field: {} as Field,
       onClickFn: sameTrace
