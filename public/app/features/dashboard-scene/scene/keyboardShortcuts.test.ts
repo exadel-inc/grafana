@@ -254,6 +254,15 @@ describe('setupKeyboardShortcuts', () => {
       expect(getBinding('ctrl+z')).toBeDefined();
     });
 
+    it('enters kiosk mode via the URL and tells the user how to exit (d k)', () => {
+      locationService.replace('/d/test-uid');
+
+      getBinding('d k')?.onTrigger();
+
+      expect(locationService.getSearchObject().kiosk).toBe(true);
+      expect(appEvents.emit).toHaveBeenCalledWith(AppEvents.alertInfo, ['Press ESC to exit kiosk mode']);
+    });
+
     it('should setup time range shortcuts', () => {
       expect(getBinding('t a')).toBeDefined();
       expect(getBinding('t left')).toBeDefined();
