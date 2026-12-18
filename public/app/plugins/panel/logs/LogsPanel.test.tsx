@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ComponentProps } from 'react';
 import { Provider } from 'react-redux';
@@ -16,9 +16,11 @@ import {
   DataFrameType,
   LogSortOrderChangeEvent,
 } from '@grafana/data';
+import { mockTransformationsRegistry, organizeFieldsTransformer } from '@grafana/data/internal';
 import { getAppEvents } from '@grafana/runtime';
 // eslint-disable-next-line no-restricted-imports
 import * as grafanaUI from '@grafana/ui';
+import { type DashboardSrv, setDashboardSrv } from 'app/features/dashboard/services/DashboardSrv';
 import { type LogLineContext } from 'app/features/logs/components/panel/LogLineContext';
 import { configureStore } from 'app/store/configureStore';
 
@@ -239,6 +241,101 @@ describe('Infinite scrolling from the top', () => {
       expect(logListMock).toHaveBeenLastCalledWith(expect.objectContaining({ infiniteScrollTop: expected }));
     }
   );
+});
+
+describe('Infinite scrolling', () => {
+  let useDatasourcesSpy: jest.SpyInstance;
+  const queryMock = jest.fn();
+  const getPanelByIdMock = jest.fn();
+
+  const makeLogsFrame = (timestamp: string, body: string) =>
+    createDataFrame({
+      refId: 'A',
+      fields: [
+        { name: 'timestamp', type: FieldType.time, values: [timestamp] },
+        { name: 'body', type: FieldType.string, values: [body] },
+        { name: 'labels', type: FieldType.other, values: [{ app: 'common_app' }] },
+      ],
+      meta: { type: DataFrameType.LogLines },
+    });
+
+  const scrollRange = {
+    from: Date.parse('2019-04-26T08:00:00Z'),
+    to: Date.parse('2019-04-26T09:28:11Z'),
+  };
+
+  const setupInfiniteScrolling = async () => {
+    logListMock.mockClear();
+    setup({
+      data: {
+        ...defaultProps.data,
+        // combineResponses mutates the existing frames, so the shared default series cannot be reused.
+        series: [makeLogsFrame('2019-04-26T09:28:11.352440161Z', 'logline text')],
+        request: {
+          ...defaultProps.data.request,
+          targets: [{ refId: 'A', datasource: { uid: 'mock' } }],
+        },
+      },
+      options: { ...defaultProps.options, enableInfiniteScrolling: true },
+    });
+    await screen.findByText('logline text');
+    return logListMock.mock.lastCall[0].loadMore;
+  };
+
+  beforeEach(() => {
+    queryMock.mockResolvedValue({ data: [makeLogsFrame('2019-04-26T09:00:00.000000000Z', 'older logline')] });
+    useDatasourcesSpy = jest
+      .spyOn(useDatasourcesFromTargetsModule, 'useDatasourcesFromTargets')
+      .mockReturnValue(new Map([['A', { type: 'mock', query: queryMock } as unknown as MockDataSourceApi]]));
+    getPanelByIdMock.mockReturnValue(undefined);
+    setDashboardSrv({ getCurrent: () => ({ getPanelById: getPanelByIdMock }) } as unknown as DashboardSrv);
+  });
+
+  afterEach(() => {
+    useDatasourcesSpy.mockRestore();
+    queryMock.mockReset();
+  });
+
+  it('does not pass loadMore to the list when infinite scrolling is disabled', async () => {
+    logListMock.mockClear();
+    setup({ options: { ...defaultProps.options, enableInfiniteScrolling: false } });
+
+    await screen.findByText('logline text');
+    expect(logListMock).toHaveBeenLastCalledWith(expect.objectContaining({ loadMore: undefined }));
+  });
+
+  it('requests the scrolled range from the datasource and appends the new logs', async () => {
+    const loadMore = await setupInfiniteScrolling();
+
+    await act(() => loadMore(scrollRange));
+
+    expect(queryMock).toHaveBeenCalledTimes(1);
+    const request = queryMock.mock.calls[0][0];
+    expect(request.range.from.valueOf()).toBe(scrollRange.from);
+    expect(request.range.to.valueOf()).toBe(scrollRange.to);
+    expect(request.targets).toEqual([expect.objectContaining({ refId: 'A', supportingQueryType: 'infiniteScroll' })]);
+
+    expect(await screen.findByText('older logline')).toBeInTheDocument();
+    expect(screen.getByText('logline text')).toBeInTheDocument();
+    expect(logListMock).toHaveBeenLastCalledWith(expect.objectContaining({ loadingState: LoadingState.Done }));
+  });
+
+  it('applies the panel transformations to the newly loaded logs', async () => {
+    mockTransformationsRegistry([organizeFieldsTransformer]);
+    getPanelByIdMock.mockReturnValue({
+      transformations: [{ id: organizeFieldsTransformer.id, options: { renameByName: { body: 'line' } } }],
+    });
+    const loadMore = await setupInfiniteScrolling();
+
+    await act(() => loadMore(scrollRange));
+
+    expect(getPanelByIdMock).toHaveBeenCalledWith(defaultProps.id);
+    expect(await screen.findByText('older logline')).toBeInTheDocument();
+    const { dataFrames } = logListMock.mock.lastCall[0];
+    expect(dataFrames).toHaveLength(1);
+    expect(dataFrames[0].fields[1].config.displayName).toBe('line');
+    expect(dataFrames[0].fields[1].values).toEqual(['older logline', 'logline text']);
+  });
 });
 
 describe.each([false, true])('LogsPanel with controls = %s', (showControls: boolean) => {
