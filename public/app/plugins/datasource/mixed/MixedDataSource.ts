@@ -138,8 +138,14 @@ export class MixedDatasource extends DataSourceApi<DataQuery> {
         mergeMap((api: DataSourceApi) => {
           const dsRequest = cloneDeep(request);
           dsRequest.requestId = mixedRequestId(i, dsRequest.requestId);
-          dsRequest.targets = query.queries;
+          // runRequest only applies the mixed data source's own filterQuery, so apply each
+          // data source's filterQuery here (e.g. to skip hidden queries).
+          dsRequest.targets = query.queries.filter((q) => api.filterQuery?.(q) ?? true);
           dsRequest.scopedVars = query.scopedVars;
+
+          if (!dsRequest.targets.length) {
+            return of([]);
+          }
 
           return from(api.query(dsRequest)).pipe(
             map((response) => {
@@ -176,7 +182,7 @@ export class MixedDatasource extends DataSourceApi<DataQuery> {
     const { length } = responses;
 
     if (length === 0) {
-      return responses;
+      return [{ data: [], state: LoadingState.Done }];
     }
 
     const error = responses.find((response) => response.state === LoadingState.Error);
