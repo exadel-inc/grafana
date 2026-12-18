@@ -123,6 +123,13 @@ export const QueryRows = ({
   };
 
   const onChangeQuery = (query: DataQuery, index: number) => {
+    // The previous plugin's editor can still emit a change (e.g. on blur or a debounce) after the data source was
+    // switched; applying it would put the old data source back into the model.
+    const currentQuery = queries[index];
+    if (query.datasource?.uid && currentQuery && query.datasource.uid !== currentQuery.datasourceUid) {
+      return;
+    }
+
     onQueriesChange(
       queries.map((item, itemIndex) => {
         if (itemIndex !== index) {
