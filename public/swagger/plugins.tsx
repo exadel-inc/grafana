@@ -58,9 +58,39 @@ function ModelExampleWithSchema({ Original, ...props }: UntypedProps & { Origina
   return <Original {...props} />;
 }
 
+// The specs declare absolute paths (basePath "/api", servers "/api", or none at all), which
+// swagger resolves against the origin, dropping the sub-path Grafana is served from
+// (serve_from_sub_path). baseDir is the directory of this page, which ends in a slash.
+interface Spec {
+  swagger?: string;
+  openapi?: string;
+  basePath?: string;
+  servers?: Array<{ url: string }>;
+}
+
+export function withSubPath(spec: Spec, baseDir: string): Spec {
+  const prefix = (url: string) => (url.startsWith('/') && !url.startsWith('//') ? baseDir + url.substring(1) : url);
+  if (spec.swagger) {
+    return { ...spec, basePath: prefix(spec.basePath ?? '/') };
+  }
+  if (spec.openapi) {
+    const servers = spec.servers?.length ? spec.servers : [{ url: '/' }];
+    return { ...spec, servers: servers.map((server) => ({ ...server, url: prefix(server.url) })) };
+  }
+  return spec;
+}
+
 /* eslint-disable react/display-name */
 export const WrappedPlugins = function () {
   return {
+    statePlugins: {
+      spec: {
+        wrapActions: {
+          updateJsonSpec: (original: (spec: Spec) => unknown) => (spec: Spec) =>
+            original(withSubPath(spec, new URL('.', window.location.href).pathname)),
+        },
+      },
+    },
     wrapComponents: {
       parameterRow: (Original: React.ElementType) => (props: UntypedProps) => {
         // When the parameter name is in the path, lets make it a drop down
