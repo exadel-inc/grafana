@@ -73,6 +73,8 @@ func TestIsEmail(t *testing.T) {
 		"abc@def.com":                 {description: "a simple valid email", valid: true},
 		"grapher+grafana@example.org": {description: "a gmail style alias", valid: true},
 		"öhnej@example.se":            {description: "non-ASCII characters", valid: true},
+		"admin@irc.dn42":              {description: "a top-level domain ending with a digit", valid: true},
+		"admin@example.123":           {description: "an all-numeric top-level domain", valid: false},
 	}
 	for input, testcase := range emails {
 		validity := "invalid"
