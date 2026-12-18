@@ -356,6 +356,43 @@ describe('TooltipPlugin2', () => {
 
       windowOpen.mockRestore();
     });
+
+    it('oneClick uses the link onClick handler instead of a full navigation', async () => {
+      const windowOpen = jest.spyOn(window, 'open').mockImplementation(() => null);
+      const onClick = jest.fn();
+
+      const getDataLinks = jest.fn(() => [
+        {
+          href: '/d/uid/slug?var-foo=bar',
+          title: 'One-click link',
+          target: '_self' as const,
+          origin: {},
+          oneClick: true,
+          onClick,
+        },
+      ]);
+
+      const { setSeriesCallback, initCallback, mockUPlot, setLegendCallback } = setUp(undefined, {
+        getDataLinks,
+        render: renderFirstDataLinkTitle,
+      });
+
+      await act(async () => {
+        initCallback(mockUPlot);
+        setLegendCallback(mockUPlot);
+        setSeriesCallback(mockUPlot, 1);
+      });
+
+      await act(async () => {
+        mockUPlot.over.dispatchEvent(new MouseEvent('click'));
+      });
+
+      expect(onClick).toHaveBeenCalledTimes(1);
+      expect(windowOpen).not.toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+
+      windowOpen.mockRestore();
+    });
   });
 
   describe('setCursor', () => {
