@@ -344,6 +344,19 @@ describe('TraceView', () => {
       expect(screen.getAllByText(/Span attributes/)).toHaveLength(2);
     });
 
+    it('includes the absolute trace time range in the deep link href', async () => {
+      setupLinkedSpan(rootSpanId);
+      await screen.findByText(/Span attributes/);
+      const href = screen.getAllByTitle('Deep link to this span')[0].getAttribute('href')!;
+      const left = JSON.parse(new URLSearchParams(href.split('?')[1]).get('left')!);
+
+      const trace = transformDataFrames(frameOld)!;
+      expect(left.range).toEqual({
+        from: String(Math.floor(trace.startTime / 1000)),
+        to: String(Math.floor((trace.startTime + trace.duration) / 1000)),
+      });
+    });
+
     it('clears the highlight created by expansion when its link target is removed', async () => {
       const store = setupLinkedSpan(childSpanId);
       await screen.findByText('client-uuid-3');
