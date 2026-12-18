@@ -107,8 +107,8 @@ func TestIntegrationDuplicatesValidator(t *testing.T) {
 		require.Equal(t, []string{"first", "second"}, titleUsageReaders)
 
 		duplicateValidator.validate()
-		require.True(t, reader1.isDatabaseAccessRestricted())
-		require.True(t, reader2.isDatabaseAccessRestricted())
+		require.True(t, reader1.isDuplicate(provisioningMetadata{uid: "Z-phNqGmz"}))
+		require.True(t, reader2.isDuplicate(provisioningMetadata{uid: "Z-phNqGmz"}))
 	})
 
 	t.Run("Duplicates validator should not collect info about duplicate UIDs and titles within folders for different orgs", func(t *testing.T) {
@@ -171,8 +171,8 @@ func TestIntegrationDuplicatesValidator(t *testing.T) {
 		require.Equal(t, []string{"second"}, titleUsageReaders)
 
 		duplicateValidator.validate()
-		require.False(t, reader1.isDatabaseAccessRestricted())
-		require.False(t, reader2.isDatabaseAccessRestricted())
+		require.False(t, reader1.isDuplicate(provisioningMetadata{uid: "Z-phNqGmz"}))
+		require.False(t, reader2.isDuplicate(provisioningMetadata{uid: "Z-phNqGmz"}))
 	})
 
 	t.Run("Duplicates validator should restrict write access only for readers with duplicates", func(t *testing.T) {
@@ -253,8 +253,35 @@ func TestIntegrationDuplicatesValidator(t *testing.T) {
 		require.Equal(t, []string{"third"}, titleUsageReaders)
 
 		duplicateValidator.validate()
-		require.True(t, reader1.isDatabaseAccessRestricted())
-		require.False(t, reader2.isDatabaseAccessRestricted())
-		require.True(t, reader3.isDatabaseAccessRestricted())
+		require.True(t, reader1.isDuplicate(provisioningMetadata{uid: "Z-phNqGmz"}))
+		require.NotEmpty(t, reader2.getUsageTracker().titleUsage)
+		for id := range reader2.getUsageTracker().titleUsage {
+			require.False(t, reader2.isDuplicate(provisioningMetadata{identity: id}))
+		}
+		require.True(t, reader3.isDuplicate(provisioningMetadata{uid: "Z-phNqGmz"}))
 	})
+}
+
+func TestDuplicatesValidatorRestrictsOnlyDuplicatedDashboards(t *testing.T) {
+	dup := dashboardIdentity{title: "Dup Title"}
+	unique := dashboardIdentity{title: "Unique"}
+
+	reader := &FileReader{Cfg: &config{Name: "Default", OrgID: 1}, usageTracker: newUsageTracker()}
+	reader.usageTracker.track(provisioningMetadata{uid: "dup-a", identity: dup})
+	reader.usageTracker.track(provisioningMetadata{uid: "dup-b", identity: dup})
+	reader.usageTracker.track(provisioningMetadata{uid: "unique", identity: unique})
+
+	validator := newDuplicateValidator(log.New("test.logger"), []*FileReader{reader})
+	validator.validate()
+
+	require.True(t, reader.isDuplicate(provisioningMetadata{uid: "dup-a", identity: dup}))
+	require.True(t, reader.isDuplicate(provisioningMetadata{uid: "dup-b", identity: dup}))
+	require.False(t, reader.isDuplicate(provisioningMetadata{uid: "unique", identity: unique}))
+	require.False(t, reader.isDuplicate(provisioningMetadata{uid: "new", identity: dashboardIdentity{title: "New"}}))
+
+	reader.usageTracker = newUsageTracker()
+	reader.usageTracker.track(provisioningMetadata{uid: "dup-a", identity: dup})
+	validator.validate()
+
+	require.False(t, reader.isDuplicate(provisioningMetadata{uid: "dup-a", identity: dup}))
 }

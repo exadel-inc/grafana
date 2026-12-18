@@ -22,32 +22,6 @@ type duplicateEntries struct {
 	UIDs   map[string]*duplicate
 }
 
-func (d *duplicateEntries) InvolvedReaders() map[string]struct{} {
-	involvedReaders := make(map[string]struct{})
-
-	for _, duplicate := range d.UIDs {
-		if duplicate.Sum <= 1 {
-			continue
-		}
-
-		for readerName := range duplicate.InvolvedReaders {
-			involvedReaders[readerName] = struct{}{}
-		}
-	}
-
-	for _, duplicate := range d.Titles {
-		if duplicate.Sum <= 1 {
-			continue
-		}
-
-		for readerName := range duplicate.InvolvedReaders {
-			involvedReaders[readerName] = struct{}{}
-		}
-	}
-
-	return involvedReaders
-}
-
 type duplicateValidator struct {
 	logger  log.Logger
 	readers []*FileReader
@@ -112,23 +86,11 @@ func (c *duplicateValidator) logWarnings(duplicatesByOrg map[int64]duplicateEntr
 	}
 }
 
-func (c *duplicateValidator) takeAwayWritePermissions(duplicatesByOrg map[int64]duplicateEntries) {
-	// reset write permissions for all readers
+// restrictDuplicates makes each reader skip only the dashboards whose UID or title is duplicated,
+// so a single collision does not block provisioning of the reader's other dashboards.
+func (c *duplicateValidator) restrictDuplicates(duplicatesByOrg map[int64]duplicateEntries) {
 	for _, reader := range c.readers {
-		reader.changeWritePermissions(false)
-	}
-
-	for orgID, duplicates := range duplicatesByOrg {
-		involvedReaders := duplicates.InvolvedReaders()
-		for _, reader := range c.readers {
-			_, exists := involvedReaders[reader.Cfg.Name]
-
-			if exists {
-				// We restrict reader permissions to write to the database here to prevent overloading
-				reader.changeWritePermissions(true)
-				c.logger.Warn("dashboards provisioning provider has no database write permissions because of duplicates", "provider", reader.Cfg.Name, "orgId", orgID)
-			}
-		}
+		reader.setDuplicates(duplicatesByOrg[reader.Cfg.OrgID])
 	}
 }
 
@@ -148,7 +110,7 @@ func (c *duplicateValidator) validate() {
 	duplicates := c.getDuplicates()
 
 	c.logWarnings(duplicates)
-	c.takeAwayWritePermissions(duplicates)
+	c.restrictDuplicates(duplicates)
 }
 
 func keysToSlice(data map[string]struct{}) []string {

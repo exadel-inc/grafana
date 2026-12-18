@@ -65,9 +65,9 @@ type FileReader struct {
 	folderService                folder.Service
 	settingCfg                   *setting.Cfg
 
-	mux                     sync.RWMutex
-	usageTracker            *usageTracker
-	dbWriteAccessRestricted bool
+	mux          sync.RWMutex
+	usageTracker *usageTracker
+	duplicates   duplicateEntries
 }
 
 // NewDashboardFileReader returns a new filereader based on `config`
@@ -201,18 +201,23 @@ func (fr *FileReader) walkDisk(ctx context.Context) error {
 	return nil
 }
 
-func (fr *FileReader) changeWritePermissions(restrict bool) {
+func (fr *FileReader) setDuplicates(duplicates duplicateEntries) {
 	fr.mux.Lock()
 	defer fr.mux.Unlock()
 
-	fr.dbWriteAccessRestricted = restrict
+	fr.duplicates = duplicates
 }
 
-func (fr *FileReader) isDatabaseAccessRestricted() bool {
+// isDuplicate reports whether the dashboard's UID or title (within its folder) is used by more than one provisioned dashboard.
+func (fr *FileReader) isDuplicate(pm provisioningMetadata) bool {
 	fr.mux.RLock()
 	defer fr.mux.RUnlock()
 
-	return fr.dbWriteAccessRestricted
+	if d, ok := fr.duplicates.UIDs[pm.uid]; ok && d.Sum > 1 {
+		return true
+	}
+	d, ok := fr.duplicates.Titles[pm.identity]
+	return ok && d.Sum > 1
 }
 
 // storeDashboardsInFolder saves dashboards from the filesystem on disk to the folder from config
@@ -362,7 +367,7 @@ func (fr *FileReader) saveDashboard(ctx context.Context, path string, folderID i
 		dash.Dashboard.SetID(provisionedData.DashboardID)
 	}
 
-	if !fr.isDatabaseAccessRestricted() {
+	if !fr.isDuplicate(provisioningMetadata) {
 		metrics.MFolderIDsServiceCount.WithLabelValues(metrics.Provisioning).Inc()
 		// nolint:staticcheck
 		fr.log.Debug("saving new dashboard", "provisioner", fr.Cfg.Name, "file", path, "folderId", dash.Dashboard.FolderID, "folderUid", dash.Dashboard.FolderUID)
@@ -381,8 +386,8 @@ func (fr *FileReader) saveDashboard(ctx context.Context, path string, folderID i
 	} else {
 		metrics.MFolderIDsServiceCount.WithLabelValues(metrics.Provisioning).Inc()
 		// nolint:staticcheck
-		fr.log.Warn("Not saving new dashboard due to restricted database access", "provisioner", fr.Cfg.Name,
-			"file", path, "folderId", dash.Dashboard.FolderID)
+		fr.log.Warn("Not saving dashboard because its UID or title is not unique", "provisioner", fr.Cfg.Name,
+			"file", path, "uid", dash.Dashboard.UID, "title", dash.Dashboard.Title, "folderId", dash.Dashboard.FolderID)
 	}
 
 	return provisioningMetadata, nil
