@@ -109,6 +109,7 @@ describe('parseHeaders', () => {
     ${{ headers: { Auth: 'Basic asdasdasd' } }}                                             | ${{ map: { accept: 'application/json, text/plain, */*', auth: 'Basic asdasdasd' } }}
     ${{ headers: { Key: '🚀' } }}                                                           | ${{ map: { key: '%F0%9F%9A%80', accept: 'application/json, text/plain, */*' } }}
     ${{ headers: { '🚀': 'value' } }}                                                       | ${{ map: { '%f0%9f%9a%80': 'value', accept: 'application/json, text/plain, */*' } }}
+    ${{ headers: { 'X-Dashboard-Title': 'öÄ ß' } }}                                         | ${{ map: { 'x-dashboard-title': '%C3%B6%C3%84%20%C3%9F', accept: 'application/json, text/plain, */*' } }}
   `("when called with options: '$options' then the result should be '$expected'", ({ options, expected }) => {
     expect(parseHeaders(options)).toEqual(expected);
   });
