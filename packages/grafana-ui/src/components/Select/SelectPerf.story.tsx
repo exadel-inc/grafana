@@ -7,6 +7,7 @@ import { type SelectableValue } from '@grafana/data';
 import { Field } from '../Forms/Field';
 
 import { Select, VirtualizedSelect } from './Select';
+import { type SelectFilterOption } from './types';
 
 const meta: Meta = {
   title: 'Developers/Select Perf',
@@ -21,15 +22,8 @@ const meta: Meta = {
 export default meta;
 
 const _customFilter = createFilter({ ignoreAccents: false });
-function customFilter(opt: SelectableValue, searchQuery: string) {
-  return _customFilter(
-    {
-      label: opt.label ?? '',
-      value: opt.value ?? '',
-      data: {},
-    },
-    searchQuery
-  );
+function customFilter(opt: SelectFilterOption<string>, searchQuery: string) {
+  return _customFilter({ ...opt, value: opt.value ?? '' }, searchQuery);
 }
 
 export function PerformanceScenarios({ numberOfOptions }: { numberOfOptions: number }) {

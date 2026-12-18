@@ -4,7 +4,7 @@ import { components, type MultiValueRemoveProps } from 'react-select';
 
 import { escapeStringForRegex, type GrafanaTheme2, type SelectableValue } from '@grafana/data';
 import { Trans, t } from '@grafana/i18n';
-import { Icon, MultiSelect, useStyles2 } from '@grafana/ui';
+import { Icon, MultiSelect, type SelectFilterOption, useStyles2 } from '@grafana/ui';
 
 import { TagBadge, getStyles as getTagBadgeStyles } from './TagBadge';
 import { TagOption, type TagSelectOption } from './TagOption';
@@ -29,7 +29,7 @@ export interface Props {
   disabled?: boolean;
 }
 
-const filterOption = (option: SelectableValue<string>, searchQuery: string) => {
+const filterOption = (option: SelectFilterOption<string>, searchQuery: string) => {
   const regex = RegExp(escapeStringForRegex(searchQuery), 'i');
   return Boolean(option.value && regex.test(option.value));
 };

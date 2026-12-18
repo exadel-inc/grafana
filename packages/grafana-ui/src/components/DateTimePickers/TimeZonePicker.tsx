@@ -8,6 +8,7 @@ import { t } from '@grafana/i18n';
 import { pickDataAttributes } from '../../utils/dataAttributes';
 import { Select } from '../Select/Select';
 import { SelectContainer, type SelectContainerProps } from '../Select/SelectContainer';
+import { type SelectFilterOption } from '../Select/types';
 
 import { TimeZoneGroup } from './TimeZonePicker/TimeZoneGroup';
 import { CompactTimeZoneOption, WideTimeZoneOption, type SelectableZone } from './TimeZonePicker/TimeZoneOption';
@@ -194,8 +195,8 @@ const useSelectedTimeZone = (
   }, [groups, timeZone]);
 };
 
-const filterBySearchIndex = (option: SelectableValue, searchQuery: string) => {
-  if (!searchQuery || !option.data || !option.data.searchIndex) {
+const filterBySearchIndex = (option: SelectFilterOption<string>, searchQuery: string) => {
+  if (!searchQuery || !option.data.searchIndex) {
     return true;
   }
   return option.data.searchIndex.indexOf(searchQuery.toLowerCase()) > -1;
