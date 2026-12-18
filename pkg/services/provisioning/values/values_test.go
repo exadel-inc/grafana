@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -324,6 +325,24 @@ func TestValues_readFile(t *testing.T) {
 	err = yaml.Unmarshal(fmt.Appendf(nil, "val: $__file{%s}", file), data)
 	require.NoError(t, err)
 	assert.Equal(t, expected, data.Val.Value())
+}
+
+func TestValues_readFileKeepsDollarSigns(t *testing.T) {
+	type Data struct {
+		Val  StringValue `yaml:"val"`
+		Json JSONValue   `yaml:"json"`
+	}
+
+	file := filepath.Join(t.TempDir(), "body.go.tmpl")
+	const expected = "{{ $first := true }}{{ range $refID, $value := .Values }}{{ $refID }}{{ end }}"
+	require.NoError(t, os.WriteFile(file, []byte(expected), 0o600))
+	t.Setenv("TEMPLATE_PATH", "$__file{"+file+"}")
+
+	data := &Data{}
+	err := yaml.Unmarshal([]byte("val: ${TEMPLATE_PATH}\njson:\n  text: ${TEMPLATE_PATH}"), data)
+	require.NoError(t, err)
+	assert.Equal(t, expected, data.Val.Value())
+	assert.Equal(t, expected, data.Json.Value()["text"])
 }
 
 func TestValues_expanderError(t *testing.T) {

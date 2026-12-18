@@ -286,11 +286,10 @@ func interpolateIfaceValue(val string) (interface{}, string, error) {
 	if len(parts) > 1 {
 		return interpolateValue(val)
 	}
-	expanded, err := setting.ExpandVar(val)
+	expandedEnv, err := expand(val)
 	if err != nil {
 		return val, val, fmt.Errorf("failed to interpolate value '%s': %w", val, err)
 	}
-	expandedEnv := os.ExpandEnv(expanded)
 	if expandedEnv != val {
 		// If the value is an environment variable, consider it may not be a string
 		intV, err := strconv.ParseInt(expandedEnv, 10, 64)
@@ -316,14 +315,36 @@ func interpolateValue(val string) (string, string, error) {
 	parts := strings.Split(val, "$$")
 	interpolated := make([]string, len(parts))
 	for i, v := range parts {
-		expanded, err := setting.ExpandVar(v)
+		expanded, err := expand(v)
 		if err != nil {
 			return val, val, fmt.Errorf("failed to interpolate value '%s': %w", val, err)
 		}
-		v = expanded
-		interpolated[i] = os.ExpandEnv(v)
+		interpolated[i] = expanded
 	}
 	return strings.Join(interpolated, "$"), val, nil
+}
+
+// expand runs os.ExpandEnv only on the parts of s outside expander references, so that content produced by an
+// expander (e.g. a file with Go templates read via $__file) is not stripped of its '$' sequences.
+func expand(s string) (string, error) {
+	var sb strings.Builder
+	last := 0
+	for _, loc := range setting.GetExpanderRegex().FindAllStringIndex(s, -1) {
+		sb.WriteString(os.ExpandEnv(s[last:loc[0]]))
+		match := s[loc[0]:loc[1]]
+		expanded, err := setting.ExpandVar(match)
+		if err != nil {
+			return "", err
+		}
+		if expanded == match {
+			// Unknown expanders keep the previous behavior of being handled by os.ExpandEnv.
+			expanded = os.ExpandEnv(match)
+		}
+		sb.WriteString(expanded)
+		last = loc[1]
+	}
+	sb.WriteString(os.ExpandEnv(s[last:]))
+	return sb.String(), nil
 }
 
 type interpolated struct {
