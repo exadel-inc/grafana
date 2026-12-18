@@ -4,7 +4,7 @@ import { times } from 'lodash';
 import { render as renderWithProviders } from 'test/test-utils';
 import { byLabelText, byRole, byTestId } from 'testing-library-selector';
 
-import { PluginExtensionTypes } from '@grafana/data';
+import { PluginExtensionPoints, PluginExtensionTypes } from '@grafana/data';
 import { usePluginLinks } from '@grafana/runtime';
 import { contextSrv } from 'app/core/services/context_srv';
 import { AccessControlAction } from 'app/types/accessControl';
@@ -192,6 +192,21 @@ describe('RuleDetailsMatchingInstances', () => {
       await event.click(ui.showAllInstances.get());
       expect(ui.showAllInstances.query()).not.toBeInTheDocument();
     });
+  });
+
+  it('renders plugin actions registered for the alert instance extension point', async () => {
+    const rule = mockCombinedRule({
+      promRule: mockPromAlertingRule({ alerts: [mockPromAlert({ state: GrafanaAlertState.Alerting })] }),
+    });
+
+    render(<RuleDetailsMatchingInstances rule={rule} />);
+
+    expect(mocks.usePluginLinksMock).toHaveBeenCalledWith(
+      expect.objectContaining({ extensionPointId: PluginExtensionPoints.AlertInstanceAction })
+    );
+
+    await userEvent.click(within(ui.instanceRow.get()).getByRole('button', { name: 'Actions' }));
+    expect(await screen.findByText('Run investigation')).toBeInTheDocument();
   });
 });
 

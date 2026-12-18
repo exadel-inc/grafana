@@ -14,6 +14,11 @@ import {
 
 import { InstancesList } from './Instances';
 
+jest.mock('@grafana/runtime', () => ({
+  ...jest.requireActual('@grafana/runtime'),
+  usePluginLinks: jest.fn(() => ({ links: [], isLoading: false })),
+}));
+
 jest.mock('../../../useRouteGroupsMatcher');
 
 setupMswServer();
