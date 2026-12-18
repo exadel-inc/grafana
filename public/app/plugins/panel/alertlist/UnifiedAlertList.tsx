@@ -5,6 +5,7 @@ import { useEffectOnce, useToggle } from 'react-use';
 import { type PanelProps } from '@grafana/data';
 import { Trans, t } from '@grafana/i18n';
 import { config, TimeRangeUpdatedEvent } from '@grafana/runtime';
+import { VariableFormatID } from '@grafana/schema';
 import {
   Alert,
   BigValue,
@@ -148,7 +149,7 @@ function UnifiedAlertList(props: PanelProps<UnifiedAlertListOptions>) {
   const parsedOptions: UnifiedAlertListOptions = {
     ...props.options,
     alertName: replaceVariables(options.alertName),
-    alertInstanceLabelFilter: replaceVariables(options.alertInstanceLabelFilter),
+    alertInstanceLabelFilter: replaceVariables(options.alertInstanceLabelFilter, undefined, VariableFormatID.Pipe),
   };
 
   const matcherList = useMemo(
@@ -439,7 +440,7 @@ function filterRules(props: PanelProps<UnifiedAlertListOptions>, rules: Combined
       ? filterAlerts(
           {
             stateFilter: options.stateFilter,
-            alertInstanceLabelFilter: replaceVariables(options.alertInstanceLabelFilter),
+            alertInstanceLabelFilter: replaceVariables(options.alertInstanceLabelFilter, undefined, VariableFormatID.Pipe),
           },
           alertingRule.alerts ?? []
         )
