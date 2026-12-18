@@ -43,8 +43,10 @@ function getScalarDimensionForField(field: Field | undefined, cfg: ScalarDimensi
   }
 
   const get = (i: number) => {
-    const v = field.values[i];
-    if (v === null || typeof v !== 'number') {
+    const raw = field.values[i];
+    // Accept numeric strings so string-typed fields (e.g. from CSV/inline data) behave like number fields
+    const v = typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : raw;
+    if (typeof v !== 'number' || !Number.isFinite(v)) {
       return 0;
     }
     return validated(v);

@@ -4,15 +4,15 @@ import { ScalarDimensionMode } from '@grafana/schema';
 import { getScalarDimension } from './scalar';
 
 describe('scalar dimensions', () => {
-  it('handles string field', () => {
-    const values = ['-720', '10', '540', '90', '-210'];
+  it('coerces numeric strings and ignores non-numeric values', () => {
+    const values = ['-720', '10', '540', '90', '-210', 'abc', ''];
     const frame: DataFrame = {
       name: 'a',
       length: values.length,
       fields: [
         {
           name: 'test',
-          type: FieldType.number,
+          type: FieldType.string,
           values: values,
           config: {
             min: -720,
@@ -31,7 +31,7 @@ describe('scalar dimensions', () => {
     });
 
     const clamped = frame.fields[0].values.map((k, i) => supplier.get(i));
-    expect(clamped).toEqual([0, 0, 0, 0, 0]);
+    expect(clamped).toEqual([-360, 10, 360, 90, -210, 0, 0]);
   });
   it('clamps out of range values', () => {
     const values = [-720, 10, 540, 90, -210];
