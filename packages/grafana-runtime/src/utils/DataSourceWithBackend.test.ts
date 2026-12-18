@@ -419,6 +419,40 @@ describe('DataSourceWithBackend', () => {
     `);
   });
 
+  test('percent-encodes non-ASCII characters in title headers', async () => {
+    const { mock, ds } = createMockDatasource();
+    await firstValueFrom(
+      ds.query({
+        targets: [{ refId: 'A' }],
+        dashboardUID: 'dashA',
+        dashboardTitle: 'Início 2025',
+        panelName: 'Cotações Diárias 2026',
+        range: getDefaultTimeRange(),
+      } as DataQueryRequest)
+    );
+
+    const { headers } = mock.calls[0][0];
+    expect(headers['X-Dashboard-Title']).toBe('In%C3%ADcio 2025');
+    expect(headers['X-Panel-Title']).toBe('Cota%C3%A7%C3%B5es Di%C3%A1rias 2026');
+  });
+
+  test('omits title headers when titles are blank', async () => {
+    const { mock, ds } = createMockDatasource();
+    await firstValueFrom(
+      ds.query({
+        targets: [{ refId: 'A' }],
+        dashboardUID: 'dashA',
+        dashboardTitle: '',
+        panelName: '   ',
+        range: getDefaultTimeRange(),
+      } as DataQueryRequest)
+    );
+
+    const { headers } = mock.calls[0][0];
+    expect(headers).not.toHaveProperty('X-Dashboard-Title');
+    expect(headers).not.toHaveProperty('X-Panel-Title');
+  });
+
   test('correctly creates expression queries', async () => {
     const { mock, ds } = createMockDatasource();
     await firstValueFrom(
