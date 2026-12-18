@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -1394,4 +1395,30 @@ func TestDashboardsAPIBuilderCollectsConversionMetrics(t *testing.T) {
 		names = append(names, f.GetName())
 	}
 	require.Contains(t, names, "grafana_dashboard_migration_conversion_success_total")
+}
+
+func TestValidateDashboardTags(t *testing.T) {
+	tests := []struct {
+		name    string
+		tag     string
+		wantErr bool
+	}{
+		{name: "50 ASCII characters", tag: strings.Repeat("a", 50)},
+		{name: "51 ASCII characters", tag: strings.Repeat("a", 51), wantErr: true},
+		{name: "50 characters with a multi-byte character", tag: strings.Repeat("a", 49) + "б"},
+		{name: "50 multi-byte characters", tag: strings.Repeat("б", 50)},
+		{name: "51 multi-byte characters", tag: strings.Repeat("б", 51), wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := validateDashboardTags(&dashv2alpha1.Dashboard{
+				Spec: dashv2alpha1.DashboardSpec{Tags: []string{tt.tag}},
+			})
+			if tt.wantErr {
+				require.ErrorIs(t, err, dashboards.ErrDashboardTagTooLong)
+			} else {
+				require.NoError(t, err)
+			}
+		})
+	}
 }
