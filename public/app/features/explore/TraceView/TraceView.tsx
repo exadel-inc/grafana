@@ -45,7 +45,7 @@ import { type SpanLinkFunc } from './components/types/links';
 import { type Trace } from './components/types/trace';
 import { isSummarySpan } from './components/utils/summary-span';
 import { createSpanLinkFactory } from './createSpanLink';
-import { createTraceLogsLink } from './createTraceLink';
+import { createTraceLogsLink, getTimeRangeFromTrace } from './createTraceLink';
 import { useChildrenState } from './useChildrenState';
 import { useDetailState } from './useDetailState';
 import { useHoverIndentGuide } from './useHoverIndentGuide';
@@ -157,6 +157,7 @@ export function TraceView(props: Props) {
     exploreId: props.exploreId!,
     datasource,
     splitOpenFn: props.splitOpenFn!,
+    trace: traceProp,
   });
 
   const focusedSpanId = focusedSpanIdFromProps ?? focusedSpanIdExplore;
@@ -431,6 +432,7 @@ function useFocusSpanLink(options: {
   splitOpenFn: SplitOpen;
   refId?: string;
   datasource?: DataSourceApi;
+  trace?: Trace;
 }): [string | undefined, (traceId: string, spanId: string) => LinkModel<Field>] {
   const panelState = useSelector((state) => state.explore.panes[options.exploreId]?.panelsState.trace);
   const focusedSpanId = panelState?.spanId;
@@ -480,6 +482,8 @@ function useFocusSpanLink(options: {
     return mapInternalLinkToExplore({
       link,
       internalLink: link.internal!,
+      // Without an absolute range the shared link falls back to the default relative range and misses older traces.
+      range: options.trace?.traceID === traceId ? getTimeRangeFromTrace(options.trace) : undefined,
       scopedVars: {},
       // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
       field: {} as Field,

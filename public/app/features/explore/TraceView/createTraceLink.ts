@@ -159,7 +159,7 @@ export function timeShiftToMs(shift: string | undefined, defaultMs = 0): number 
 /**
  * Gets a time range covering the whole trace.
  */
-function getTimeRangeFromTrace(
+export function getTimeRangeFromTrace(
   trace: Trace,
   timeShift: { startMs: number; endMs: number } = { startMs: 0, endMs: 0 },
   isSplunkDS = false
