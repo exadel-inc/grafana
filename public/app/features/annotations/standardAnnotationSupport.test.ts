@@ -160,6 +160,21 @@ describe('DataFrame to annotations', () => {
     });
   });
 
+  it('parses string time values into epoch milliseconds', async () => {
+    const frame = toDataFrame({
+      fields: [
+        { name: 'time', type: FieldType.string, values: ['2024-01-01T00:00:00Z'] },
+        { name: 'timeEnd', type: FieldType.string, values: ['2024-01-02T00:00:00Z'] },
+        { name: 'text', values: ['good'] },
+      ],
+    });
+
+    await expect(getAnnotationsFromData([frame])).toEmitValuesWith((received) => {
+      expect(received[0][0].time).toBe(Date.UTC(2024, 0, 1));
+      expect(received[0][0].timeEnd).toBe(Date.UTC(2024, 0, 2));
+    });
+  });
+
   it('key names that are not valid should be excluded in the output result', async () => {
     const frame = toDataFrame({
       fields: [

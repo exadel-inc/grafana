@@ -13,6 +13,7 @@ import {
   type DataTransformContext,
   type Field,
   DataTransformerID,
+  ensureTimeField,
   FieldType,
   getFieldDisplayName,
   type KeyValue,
@@ -219,6 +220,10 @@ export function getAnnotationsFromData(
 
           if (!setter.field && evts.field) {
             setter.field = evts.field(frame);
+          }
+
+          if (setter.field && (evts.key === 'time' || evts.key === 'timeEnd')) {
+            setter.field = ensureTimeField(setter.field);
           }
         }
 
