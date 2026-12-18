@@ -1134,6 +1134,26 @@ export function getVisibleFields(fields: Field[]): Field[] {
   return fields.filter((field) => field.type !== FieldType.nestedFrames && field.config.custom?.hideFrom?.viz !== true);
 }
 
+/**
+ * Nested rows are rendered with columns built from the first nested frame, so every other nested
+ * frame must carry the same fields in the same order.
+ * @internal
+ */
+export function hasMismatchedNestedFrames(nestedFramesField: Field<DataFrame[] | undefined>): boolean {
+  const frames = nestedFramesField.values.map((v) => v?.[0]).filter((frame) => frame != null);
+  if (frames.length < 2) {
+    return false;
+  }
+  const [first, ...rest] = frames;
+  return rest.some(
+    (frame) =>
+      frame.fields.length !== first.fields.length ||
+      frame.fields.some(
+        (field, i) => field.type !== first.fields[i].type || getDisplayName(field) !== getDisplayName(first.fields[i])
+      )
+  );
+}
+
 /** Reorders fields by display name and appends unmentioned fields. @internal */
 export function orderFieldsByDisplayNames(fields: Field[], order?: string[]): Field[] {
   if (!order || order.length === 0) {
