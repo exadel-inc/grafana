@@ -59,7 +59,7 @@ export interface Props {
   panelRef?: SceneObjectRef<VizPanel>;
   /** refId of a row to scroll into view once it renders (e.g. a freshly added query). */
   scrollToRefId?: string;
-  /** Called after the row identified by scrollToRefId has been scrolled into view. */
+  /** Called when the pin on the row identified by scrollToRefId ends (layout settled or user scrolled). */
   onScrollIntoView?: () => void;
   /** Lets the row's query editor tell the host where its cursor is, so text can be inserted there. */
   getQueryEditorInsertion?: (refId: string) => QueryEditorInsertionRegistrationV1;

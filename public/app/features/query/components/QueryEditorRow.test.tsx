@@ -452,6 +452,7 @@ describe('QueryEditorRow', () => {
   describe('scroll into view', () => {
     let scrollIntoViewSpy: jest.Mock;
     let originalScrollIntoView: typeof HTMLElement.prototype.scrollIntoView;
+    let originalResizeObserver: typeof ResizeObserver;
 
     const data: PanelData = {
       state: LoadingState.Done,
@@ -465,20 +466,28 @@ describe('QueryEditorRow', () => {
       scrollIntoViewSpy = jest.fn();
       HTMLElement.prototype.scrollIntoView = scrollIntoViewSpy;
       jest.mocked(pinScrollIntoView).mockClear();
+      // The jest-setup ResizeObserver emits an observation that would trigger a re-pin; stub it
+      // so tests only see the scrolls the row itself starts.
+      originalResizeObserver = global.ResizeObserver;
+      global.ResizeObserver = class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      };
     });
 
     afterEach(() => {
       HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
+      global.ResizeObserver = originalResizeObserver;
     });
 
     it('scrolls the row into view once it renders', async () => {
       render(<QueryEditorRow {...props(data)} scrollIntoView />);
 
-      // The jest-setup ResizeObserver mock may fire an extra re-pin, so assert on the first
-      // (deliberate) call rather than the total count.
       await waitFor(() => expect(scrollIntoViewSpy).toHaveBeenCalled());
+      expect(scrollIntoViewSpy).toHaveBeenCalledTimes(1);
       expect(scrollIntoViewSpy.mock.instances[0]).toBe(screen.getByTestId(selectors.components.QueryEditorRows.rows));
-      expect(scrollIntoViewSpy).toHaveBeenNthCalledWith(1, { behavior: 'smooth', block: 'start' });
+      expect(scrollIntoViewSpy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
     });
 
     it('keeps pinning after the scroll and reports back when the user takes over', async () => {
