@@ -1,3 +1,4 @@
+import { getDefaultTimeRange } from '@grafana/data';
 import { getTemplateSrv } from '@grafana/runtime';
 
 import { GraphiteDatasource } from '../datasource';
@@ -9,7 +10,7 @@ import {
   getTagsSelectables,
   getTagValuesSelectables,
 } from '../state/providers';
-import { createStore } from '../state/store';
+import { createStore, type GraphiteQueryEditorState } from '../state/store';
 import { type GraphiteSegment } from '../types';
 
 const mockPublish = jest.fn();
@@ -178,6 +179,37 @@ describe('Graphite actions', () => {
       expect(ctx.state.target.target).toBe('new.metrics.*');
       expect(ctx.state.segments[0].value).toBe('new');
       expect(ctx.state.segments[1].value).toBe('metrics');
+    });
+  });
+
+  describe('when actions are dispatched while init is still loading', () => {
+    it('should apply time range and query changes after init without throwing', async () => {
+      let resolveFuncDefs: (value: null) => void = () => {};
+      const funcDefsLoaded = new Promise<null>((resolve) => (resolveFuncDefs = resolve));
+      ctx.datasource.waitForFuncDefsLoaded = jest.fn(() => funcDefsLoaded);
+      const states: GraphiteQueryEditorState[] = [];
+      const dispatch = createStore((state) => states.push(state));
+      const range = getDefaultTimeRange();
+
+      const init = dispatch(
+        actions.init({
+          datasource: ctx.datasource,
+          target: { target: 'old.metric', refId: 'A' },
+          refresh: jest.fn(),
+          queries: [],
+          //@ts-ignore
+          templateSrv: getTemplateSrv(),
+        })
+      );
+      const timeRangeChanged = dispatch(actions.timeRangeChanged(range));
+      const queryChanged = dispatch(actions.queryChanged({ target: 'new.metric', refId: 'A' }));
+      resolveFuncDefs(null);
+
+      await expect(Promise.all([init, timeRangeChanged, queryChanged])).resolves.toBeDefined();
+      expect(states.every((state) => state.target)).toBe(true);
+      const latest = states[states.length - 1];
+      expect(latest.range).toBe(range);
+      expect(latest.target.target).toBe('new.metric');
     });
   });
 
