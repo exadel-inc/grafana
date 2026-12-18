@@ -232,7 +232,7 @@ The following non-tabular formats are automatically converted to a tabular forma
 
 During conversion:
 
-- Label keys become column names.
+- Label keys become column names. If a label key is a SQL keyword, such as `plan` or `usage`, quote it with backticks in your query. Refer to [Column names that are SQL keywords](#column-names-that-are-sql-keywords).
 - If a label key matches a generated column name, such as `time` or `__value__`, its column is named `label_<LABEL_KEY>`, for example `label_time`. The match ignores case.
 - Label values populate the corresponding rows (null if a label is missing).
 - The `__value__` column contains the numeric metric.
@@ -299,6 +299,7 @@ Following are some best practices for alerting and recording rules:
 - Each SQL expression query must include a time range.
 - SQL expressions aren't supported on 32-bit ARM builds of Grafana.
 - Autocomplete is available, but column and field autocomplete requires the experimental `sqlExpressionsColumnAutoComplete` feature toggle.
+- Column names that are SQL keywords, such as `plan`, cause a syntax error unless you quote them with backticks. Refer to [Column names that are SQL keywords](#column-names-that-are-sql-keywords).
 
 ### Query limits
 
@@ -310,6 +311,38 @@ Grafana enforces the following limits on SQL expressions. Administrators can con
 - **Timeout**: Grafana cancels a SQL expression that runs longer than `sql_expression_timeout`. The default is `10s`.
 
 For each limit, a value of `0` means no limit.
+
+### Column names that are SQL keywords
+
+SQL expressions use a MySQL-compatible parser, so words that are keywords in MySQL can't be used as bare column names. Labels and fields from your data sources often have names like these, for example `plan`, `usage`, `key`, `order`, or `group`.
+
+If you use one of these names without quoting it, the query fails with an error similar to the following:
+
+```text
+error parsing sql: syntax error at position 12 near 'plan'
+```
+
+The error names the keyword or the word right after it, such as `FROM`.
+
+The parser recognizes more words than the MySQL list of reserved words, so a column name can fail even if MySQL doesn't reserve it. For the full list of words to check, refer to [MySQL keywords and reserved words](https://dev.mysql.com/doc/refman/8.4/en/keywords.html). If renaming the column makes the query work, the name is a keyword.
+
+To work around this, use one of the following approaches:
+
+- Quote the column name with backticks wherever you use it, including in `WHERE`, `GROUP BY`, and `ORDER BY` clauses. A table prefix such as `A.plan` doesn't help, but ``A.`plan` `` does:
+
+  ```sql
+  SELECT `plan`, SUM(__value__) AS total
+  FROM A
+  GROUP BY `plan`
+  ```
+
+- Give the column a new name with an alias, such as ``SELECT `plan` AS plan_name FROM A``, so later parts of the query and the result use a name that isn't a keyword.
+
+- Rename the label in the data source query. For example, in Prometheus, use [`label_replace`](https://prometheus.io/docs/prometheus/latest/querying/functions/#label_replace) to copy the label to a new name:
+
+  ```promql
+  label_replace(my_metric, "plan_name", "$1", "plan", "(.*)")
+  ```
 
 ### Regular expression limitations in SQL expressions
 
