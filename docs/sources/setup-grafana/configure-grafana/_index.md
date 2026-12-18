@@ -1025,6 +1025,12 @@ You can enable both policies simultaneously.
 Set the policy template that's used to add the `Content-Security-Policy-Report-Only` header to your requests.
 `$NONCE` in the template includes a random nonce.
 
+#### `allow_embedding_hosts`
+
+Space-separated list of hostnames that are allowed to embed Grafana in an iframe.
+Grafana replaces `$ALLOW_EMBEDDING_HOSTS` in the Content Security Policy templates with this list, or with `'none'` if the list is empty.
+The default templates don't include `$ALLOW_EMBEDDING_HOSTS`. To use it, add `frame-ancestors $ALLOW_EMBEDDING_HOSTS;` to your template.
+
 #### `actions_allow_post_url`
 
 Sets API paths to be accessible between plugins using the POST verb. If the value is empty, you can only pass remote requests through the proxy. If the value is set, you can also send authenticated POST requests to the local server. You typically use this to enable backend communication between plugins.

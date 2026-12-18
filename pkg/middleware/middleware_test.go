@@ -93,6 +93,18 @@ func TestMiddleWareContentSecurityPolicyHeaders(t *testing.T) {
 		cfg.CSPReportOnlyTemplate = "script-src 'self' 'strict-dynamic' $NONCE;connect-src 'self' ws://$ROOT_PATH wss://$ROOT_PATH;"
 		cfg.AppURL = "http://localhost:3000/"
 	})
+
+	middlewareScenario(t, "middleware should fill frame-ancestors from allow_embedding_hosts", func(t *testing.T, sc *scenarioContext) {
+		sc.fakeReq("GET", "/api/").exec()
+		assert.Equal(t, "frame-ancestors embed.example.com wiki.example.com;", sc.resp.Header().Get("Content-Security-Policy"))
+		assert.Equal(t, "frame-ancestors embed.example.com wiki.example.com;", sc.resp.Header().Get("Content-Security-Policy-Report-Only"))
+	}, func(cfg *setting.Cfg) {
+		cfg.CSPEnabled = true
+		cfg.CSPTemplate = "frame-ancestors $ALLOW_EMBEDDING_HOSTS;"
+		cfg.CSPReportOnlyEnabled = true
+		cfg.CSPReportOnlyTemplate = "frame-ancestors $ALLOW_EMBEDDING_HOSTS;"
+		cfg.AllowEmbeddingHosts = []string{"embed.example.com", "wiki.example.com"}
+	})
 }
 
 func TestMiddlewareContext(t *testing.T) {
