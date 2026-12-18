@@ -109,7 +109,8 @@ export function prepareGraphableFields(
   theme: GrafanaTheme2,
   timeRange?: TimeRange,
   // numeric X requires a single frame where the first field is numeric
-  xNumFieldIdx?: number
+  xNumFieldIdx?: number,
+  intervalMs?: number
 ): { frames: DataFrame[]; warn?: string } {
   if (!series?.length) {
     return { frames: [] };
@@ -173,6 +174,7 @@ export function prepareGraphableFields(
           frame,
           refFieldPseudoMin: timeRange == null ? undefined : timeRange.from.valueOf() - compareOffsetMs,
           refFieldPseudoMax: timeRange == null ? undefined : timeRange.to.valueOf() - compareOffsetMs,
+          intervalMs,
         });
 
     const frameFields = nullToValue(nulledFrame).fields;

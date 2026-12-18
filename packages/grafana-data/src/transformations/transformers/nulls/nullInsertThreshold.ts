@@ -15,6 +15,8 @@ interface NullInsertOptions {
   refFieldPseudoMax?: number;
   refFieldPseudoMin?: number;
   insertMode?: InsertMode;
+  /** Fallback data interval (e.g. the panel's query interval) when the ref field has no config.interval */
+  intervalMs?: number;
 }
 
 function getRefField(frame: DataFrame, refFieldName?: string | null) {
@@ -31,7 +33,7 @@ export function applyNullInsertThreshold(opts: NullInsertOptions): DataFrame {
   }
 
   let thorough = true;
-  let { frame, refFieldName, refFieldPseudoMax, refFieldPseudoMin, insertMode } = opts;
+  let { frame, refFieldName, refFieldPseudoMax, refFieldPseudoMin, insertMode, intervalMs } = opts;
 
   if (!insertMode) {
     insertMode = INSERT_MODES.threshold;
@@ -48,7 +50,18 @@ export function applyNullInsertThreshold(opts: NullInsertOptions): DataFrame {
     nullThresholdApplied: true,
   };
 
-  const thresholds = frame.fields.map((field) => field.config.custom?.insertNulls || refField.config.interval || null);
+  const interval = refField.config.interval;
+
+  // a disconnect threshold below the data interval would disconnect every point, so the interval acts as a floor
+  const thresholds = frame.fields.map((field) => {
+    const insertNulls = field.config.custom?.insertNulls;
+
+    if (typeof insertNulls === 'number' && insertNulls > 0) {
+      return Math.max(insertNulls, interval ?? intervalMs ?? 0);
+    }
+
+    return insertNulls || interval || null;
+  });
 
   const uniqueThresholds = new Set<number | null>(thresholds);
 

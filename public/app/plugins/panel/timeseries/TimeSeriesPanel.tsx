@@ -77,7 +77,13 @@ export const TimeSeriesPanel = ({
     compareDiffMs,
     warning: prepWarning,
   } = useMemo(() => {
-    const { frames: graphable, warn } = prepareGraphableFields(data.series, theme, timeRange);
+    const { frames: graphable, warn } = prepareGraphableFields(
+      data.series,
+      theme,
+      timeRange,
+      undefined,
+      data.request?.intervalMs
+    );
     if (warn) {
       return { frames: graphable, warning: warn };
     }
@@ -107,7 +113,7 @@ export const TimeSeriesPanel = ({
     });
 
     return { frames, compareDiffMs };
-  }, [data.series, timeRange, theme]);
+  }, [data.series, data.request?.intervalMs, timeRange, theme]);
 
   const timezones = useMemo(() => getTimezones(options.timezone, timeZone), [options.timezone, timeZone]);
   const suggestions = useMemo(() => {

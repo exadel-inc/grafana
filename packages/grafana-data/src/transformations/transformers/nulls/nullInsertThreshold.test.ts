@@ -233,8 +233,7 @@ describe('nullInsertThreshold Transformer', () => {
     expect(result.fields[2].values).toEqual(['a']);
   });
 
-  // TODO: make this work
-  test.skip('should insert nulls at +threshold (when defined) instead of +interval', () => {
+  test('should not use a threshold smaller than the field interval', () => {
     const df = createDataFrame({
       refId: 'A',
       fields: [
@@ -246,9 +245,58 @@ describe('nullInsertThreshold Transformer', () => {
 
     const result = applyNullInsertThreshold({ frame: df });
 
-    expect(result.fields[0].values).toEqual([5, 6, 7, 8, 11]);
-    expect(result.fields[1].values).toEqual([4, null, 6, null, 8]);
-    expect(result.fields[2].values).toEqual(['a', null, 'b', null, 'c']);
+    expect(result.fields[0].values).toEqual([5, 7, 9, 11]);
+    expect(result.fields[1].values).toEqual([4, 6, null, 8]);
+    expect(result.fields[2].values).toEqual(['a', 'b', null, 'c']);
+  });
+
+  test('should use threshold when larger than the field interval', () => {
+    const df = createDataFrame({
+      refId: 'A',
+      fields: [
+        {
+          name: 'Time',
+          type: FieldType.time,
+          config: { interval: 1, custom: { insertNulls: 2 } },
+          values: [5, 7, 11],
+        },
+        { name: 'One', type: FieldType.number, config: { custom: { insertNulls: 2 } }, values: [4, 6, 8] },
+      ],
+    });
+
+    const result = applyNullInsertThreshold({ frame: df });
+
+    expect(result.fields[0].values).toEqual([5, 7, 9, 11]);
+    expect(result.fields[1].values).toEqual([4, 6, null, 8]);
+  });
+
+  test('should not use a threshold smaller than intervalMs when the field has no interval', () => {
+    const df = createDataFrame({
+      refId: 'A',
+      fields: [
+        { name: 'Time', type: FieldType.time, values: [0, 15, 30, 60] },
+        { name: 'One', type: FieldType.number, config: { custom: { insertNulls: 5 } }, values: [1, 2, 3, 4] },
+      ],
+    });
+
+    const result = applyNullInsertThreshold({ frame: df, intervalMs: 15 });
+
+    expect(result.fields[0].values).toEqual([0, 15, 30, 45, 60]);
+    expect(result.fields[1].values).toEqual([1, 2, 3, null, 4]);
+  });
+
+  test('should not insert nulls at intervalMs when no threshold is set', () => {
+    const df = createDataFrame({
+      refId: 'A',
+      fields: [
+        { name: 'Time', type: FieldType.time, values: [0, 15, 60] },
+        { name: 'One', type: FieldType.number, values: [1, 2, 3] },
+      ],
+    });
+
+    const result = applyNullInsertThreshold({ frame: df, intervalMs: 15 });
+
+    expect(result).toBe(df);
   });
 
   test('should noop on 0 datapoints', () => {
