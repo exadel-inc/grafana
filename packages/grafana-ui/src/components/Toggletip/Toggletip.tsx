@@ -49,7 +49,15 @@ export interface ToggletipProps {
   onOpen?: () => void;
   /** Dismiss the toggletip when an ancestor element is scrolled */
   dismissOnScroll?: boolean;
+  /**
+   * Make the child the toggletip trigger: add `aria-expanded`, click handling and, when the child is not
+   * natively focusable, `tabIndex={0}`. Set to `false` when visibility is controlled with `show` and the
+   * child is only a position anchor.
+   */
+  triggerProps?: boolean;
 }
+
+const NATIVELY_FOCUSABLE_ELEMENTS = ['a', 'button', 'input', 'select', 'textarea'];
 
 /**
  * A persistent overlay that shows supplemental content, passed as `content`, when the user activates
@@ -74,6 +82,7 @@ export const Toggletip = memo(
     onOpen,
     show,
     dismissOnScroll = false,
+    triggerProps = true,
   }: ToggletipProps) => {
     const arrowRef = useRef(null);
     const styles = useStyles2(getStyles);
@@ -112,19 +121,35 @@ export const Toggletip = memo(
       strategy: 'fixed',
     });
 
-    const click = useClick(context);
+    const click = useClick(context, { enabled: triggerProps });
     const dismiss = useDismiss(context, { ancestorScroll: dismissOnScroll });
 
     const { getReferenceProps, getFloatingProps } = useInteractions([dismiss, click]);
 
     return (
       <>
-        {cloneElement(children, {
-          ref: refs.setReference,
-          tabIndex: 0,
-          'aria-expanded': isOpen,
-          ...getReferenceProps(),
-        })}
+        {cloneElement(
+          children,
+          triggerProps
+            ? {
+                ref: refs.setReference,
+                tabIndex:
+                  children.props.tabIndex ??
+                  (typeof children.type === 'string' && NATIVELY_FOCUSABLE_ELEMENTS.includes(children.type)
+                    ? undefined
+                    : 0),
+                'aria-expanded': Boolean(isOpen),
+                // getReferenceProps merges these with its own handlers, so the handlers of the child still run
+                ...getReferenceProps({
+                  onClick: children.props.onClick,
+                  onKeyDown: children.props.onKeyDown,
+                  onKeyUp: children.props.onKeyUp,
+                  onMouseDown: children.props.onMouseDown,
+                  onPointerDown: children.props.onPointerDown,
+                }),
+              }
+            : { ref: refs.setReference }
+        )}
         {isOpen && (
           <Portal>
             <FloatingFocusManager context={context} modal={true} getInsideElements={() => [getPortalContainer()]}>
