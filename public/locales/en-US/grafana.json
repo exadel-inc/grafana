@@ -18411,7 +18411,9 @@
     },
     "time-series-panel": {
       "null-time-value": "A query returned a time field with null values; filter out rows with empty timestamps",
-      "null-time-value-query": "Query {{refId}} returned a time field with null values; filter out rows with empty timestamps"
+      "null-time-value-query": "Query {{refId}} returned a time field with null values; filter out rows with empty timestamps",
+      "unsorted-time": "A query returned time values that are not sorted ascending; gaps and disconnected values may be drawn incorrectly. Sort the results by time ascending.",
+      "unsorted-time-query": "Query {{refId}} returned time values that are not sorted ascending; gaps and disconnected values may be drawn incorrectly. Sort the results by time ascending."
     },
     "timezones-editor": {
       "tooltip-add-timezone": "Add timezone",

@@ -8,9 +8,11 @@ import {
   DataFrameType,
   FieldType,
   type PanelProps,
+  type PanelNotice,
   shouldAlignTimeCompare,
   useDataLinksContext,
 } from '@grafana/data';
+import { t } from '@grafana/i18n';
 import { PanelDataErrorView } from '@grafana/runtime';
 import { TooltipDisplayMode, VizOrientation } from '@grafana/schema';
 import {
@@ -22,9 +24,11 @@ import {
   XAxisInteractionAreaPlugin,
 } from '@grafana/ui';
 import { type TimeRange2, TooltipHoverMode } from '@grafana/ui/internal';
+import { usePanelNotices } from '@grafana/ui/unstable';
 import { getAssistantTooltipContext } from 'app/core/components/AssistantTooltip/buildAssistantContext';
 import { TimeSeries } from 'app/core/components/TimeSeries/TimeSeries';
 import { getFilterByGroupedLabels } from 'app/features/panel/filters/adhoc';
+import { findFrameWithUnsortedTime } from 'app/features/panel/frames/validation';
 
 import { TimeSeriesTooltip } from './TimeSeriesTooltip';
 import { type Options } from './panelcfg.gen';
@@ -108,6 +112,31 @@ export const TimeSeriesPanel = ({
 
     return { frames, compareDiffMs };
   }, [data.series, timeRange, theme]);
+
+  // Must run after the frames memo: prepareGraphableFields converts non-numeric time values in place
+  const unsortedTimeNotices = useMemo<PanelNotice[]>(() => {
+    const unsortedFrame = findFrameWithUnsortedTime(data.series);
+    if (!unsortedFrame) {
+      return [];
+    }
+    return [
+      {
+        id: 'timeseries-unsorted-time',
+        severity: 'warning',
+        text: unsortedFrame.refId
+          ? t(
+              'timeseries.time-series-panel.unsorted-time-query',
+              'Query {{refId}} returned time values that are not sorted ascending; gaps and disconnected values may be drawn incorrectly. Sort the results by time ascending.',
+              { refId: unsortedFrame.refId }
+            )
+          : t(
+              'timeseries.time-series-panel.unsorted-time',
+              'A query returned time values that are not sorted ascending; gaps and disconnected values may be drawn incorrectly. Sort the results by time ascending.'
+            ),
+      },
+    ];
+  }, [data.series]);
+  usePanelNotices(unsortedTimeNotices);
 
   const timezones = useMemo(() => getTimezones(options.timezone, timeZone), [options.timezone, timeZone]);
   const suggestions = useMemo(() => {

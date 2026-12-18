@@ -1,6 +1,6 @@
 import { FieldType, createDataFrame } from '@grafana/data';
 
-import { findFrameWithNullTimeValue } from './validation';
+import { findFrameWithNullTimeValue, findFrameWithUnsortedTime } from './validation';
 
 describe('findFrameWithNullTimeValue', () => {
   const cleanFrame = createDataFrame({
@@ -49,5 +49,37 @@ describe('findFrameWithNullTimeValue', () => {
 
   it('returns undefined for an empty frame list', () => {
     expect(findFrameWithNullTimeValue([])).toBeUndefined();
+  });
+});
+
+describe('findFrameWithUnsortedTime', () => {
+  const frameWithTimes = (values: Array<number | null>) =>
+    createDataFrame({
+      refId: 'A',
+      fields: [
+        { name: 'time', type: FieldType.time, values },
+        { name: 'value', type: FieldType.number, values: values.map((_, i) => i) },
+      ],
+    });
+
+  it('returns undefined when time values are ascending', () => {
+    expect(findFrameWithUnsortedTime([frameWithTimes([1000, 1000, 2000])])).toBeUndefined();
+  });
+
+  it('returns the frame whose time values are descending', () => {
+    const descending = frameWithTimes([3000, 2000, 1000]);
+    expect(findFrameWithUnsortedTime([frameWithTimes([1000, 2000]), descending])).toBe(descending);
+  });
+
+  it('returns the frame when a single timestamp is out of order', () => {
+    const unsorted = frameWithTimes([1000, 3000, 2000, 4000]);
+    expect(findFrameWithUnsortedTime([unsorted])).toBe(unsorted);
+  });
+
+  it('ignores frames without a time field', () => {
+    const noTimeFrame = createDataFrame({
+      fields: [{ name: 'value', type: FieldType.number, values: [3, 2, 1] }],
+    });
+    expect(findFrameWithUnsortedTime([noTimeFrame])).toBeUndefined();
   });
 });
