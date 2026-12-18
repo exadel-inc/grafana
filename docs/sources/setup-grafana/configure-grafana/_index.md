@@ -3556,8 +3556,8 @@ This section controls the defaults settings for **Geomap Plugin**.
 
 #### `default_baselayer_config`
 
-The JSON configuration used to define the default base map. Four base map options to choose from are `carto`, `esriXYZTiles`, `xyzTiles`, `standard`.
-For example, to set cartoDB light as the default base layer:
+The JSON configuration used to define the default base map for every geomap panel that uses **Default base layer**. Set `type` to a base map layer type, `carto`, `esri-xyz`, `osm-standard`, `xyz`, `maplibre`, or `protomaps`, and `config` to that layer's options. Grafana applies it when panels render, so dashboards don't change. Leave it empty to use the CARTO base map.
+For example, to set OpenStreetMap tiles as the default base layer:
 
 ```ini
 default_baselayer_config = `{
@@ -3571,7 +3571,7 @@ default_baselayer_config = `{
 
 #### `enable_custom_baselayers`
 
-Set this to `false` to disable loading other custom base maps and hide them in the Grafana UI. Default is `true`.
+Set this to `false` to disable loading other custom base maps and hide them in the Grafana UI. Every geomap panel then uses the base map from `default_baselayer_config`. Default is `true`.
 
 #### `carto_api_key`
 

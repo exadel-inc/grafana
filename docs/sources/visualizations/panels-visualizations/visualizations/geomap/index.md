@@ -46,6 +46,16 @@ refs:
       destination: /docs/grafana/<GRAFANA_VERSION>/administration/provisioning/
     - pattern: /docs/grafana-cloud/
       destination: /docs/grafana/<GRAFANA_VERSION>/administration/provisioning/
+  carto-api-key:
+    - pattern: /docs/grafana/
+      destination: /docs/grafana/<GRAFANA_VERSION>/setup-grafana/configure-grafana/#carto_api_key
+    - pattern: /docs/grafana-cloud/
+      destination: /docs/grafana/<GRAFANA_VERSION>/setup-grafana/configure-grafana/#carto_api_key
+  feature-toggles:
+    - pattern: /docs/grafana/
+      destination: /docs/grafana/<GRAFANA_VERSION>/setup-grafana/configure-grafana/feature-toggles/
+    - pattern: /docs/grafana-cloud/
+      destination: /docs/grafana/<GRAFANA_VERSION>/setup-grafana/configure-grafana/feature-toggles/
 ---
 
 # Geomap
@@ -226,7 +236,7 @@ You can add multiple layers of data to a single geomap in order to create rich, 
 
 #### Layer type
 
-Geomap has nine data layer types and five basemap layer types.
+Geomap has nine data layer types and six basemap layer types.
 
 - [Markers](#markers-layer) renders a marker at each data point.
 - [Heatmap](#heatmap-layer) visualizes a heatmap of the data.
@@ -240,6 +250,7 @@ Geomap has nine data layer types and five basemap layer types.
 - [ArcGIS MapServer](#arcgis-mapserver-layer) adds a layer from an ESRI ArcGIS MapServer.
 - [XYZ Tile layer](#xyz-tile-layer) adds a map from a generic tile layer.
 - [MapLibre Style layer](#maplibre-style-layer) adds a map from a MapLibre/Mapbox style URL.
+- [Protomaps basemap (experimental)](#protomaps-basemap-layer) adds a vector map from a Protomaps build.
 
 There are also two experimental, alpha layer types.
 
@@ -542,6 +553,34 @@ The MapLibre Style Layer is a map defined using a MapLibre/Mapbox `style.json` U
 - **URL template** - Set a valid style URL. For example: `https://demotiles.maplibre.org/style.json`
 - **Public access token** - An API token for mapbox maps. Only works for `mapbox://` URLs. Refer to [mapbox access tokens documentation](https://docs.mapbox.com/help/dive-deeper/access-tokens/) for more information. In other cases, you might have to include the token in the URL. For example: `https://example.com/map/style.json?key=XXX`.
 
+#### Protomaps basemap layer
+
+{{< admonition type="note" >}}
+The Protomaps basemap is experimental. It's only available when the `grafana.geomapProtomapsBasemap` [feature toggle](ref:feature-toggles) is enabled:
+
+```ini
+[feature_toggles]
+grafana.geomapProtomapsBasemap = true
+```
+
+{{< /admonition >}}
+
+The Protomaps basemap layer is a vector map from a [Protomaps](https://protomaps.com) build, served from a tile server you host.
+
+- **Flavor**
+  - Auto - white or black to match the Grafana theme
+  - Light
+  - Dark
+  - White - muted light map for data on top
+  - Grayscale - muted gray map for data on top
+  - Black - muted dark map for data on top
+- **Show labels** shows place, road and point of interest names on top of the map.
+- **Tile delivery**
+  - PMTiles - range requests into one `planet.pmtiles` archive
+  - ZXY - one `{z}/{x}/{y}.mvt` URL per tile
+- **Tile server** - the base URL serving `planet.pmtiles`, `tiles/`, `styles/` and `sprites/`.
+- **Opacity** from 0 (transparent) to 1 (opaque)
+
 ### Basemap layer options
 
 A basemap layer provides the visual foundation for a mapping application. It typically contains data with global coverage. Several base layer options
@@ -549,15 +588,16 @@ are available each with specific configuration options to style the base map.
 
 Basemap layer types can also be added as layers. You can specify an opacity.
 
-There are five basemap layer types to choose from in a geomap.
+There are six basemap layer types to choose from in a geomap.
 
 - [OpenStreetMap](#openstreetmap-layer) adds a map from a collaborative free geographic world database.
 - [CARTO basemap](#carto-basemap-layer) adds a layer from CARTO Raster basemaps.
 - [ArcGIS MapServer](#arcgis-mapserver-layer) adds a layer from an ESRI ArcGIS MapServer.
 - [XYZ Tile layer](#xyz-tile-layer) adds a map from a generic tile layer.
 - [MapLibre Style layer](#maplibre-style-layer) adds a map from a MapLibre/Mapbox style URL.
+- [Protomaps basemap (experimental)](#protomaps-basemap-layer) adds a vector map from a Protomaps build.
 
-The default basemap layer uses the CARTO map. You can define custom default base layers in the `.ini` configuration file.
+The **Default base layer** uses the CARTO map unless a server admin chooses a different default for the whole Grafana instance in the `[geomap]` section of the configuration file. Grafana resolves **Default base layer** when the panel renders, so changing the instance default updates every panel that uses it without editing dashboards.
 
 ![Basemap layer options](/static/img/docs/geomap-panel/geomap-baselayer-8-1-0.png)
 
@@ -565,7 +605,7 @@ The default basemap layer uses the CARTO map. You can define custom default base
 
 You can configure the default base map using config files with Grafana’s provisioning system. For more information on all the settings, refer to the [provisioning docs page](ref:provisioning-docs-page).
 
-Use the JSON configuration option `default_baselayer_config` to define the default base map. There are currently five base map options to choose from: `carto`, `esri-xyz`, `osm-standard`, `xyz`, `maplibre`. Here are some provisioning examples for each base map option.
+Use the JSON configuration option `default_baselayer_config`, or the `GF_GEOMAP_DEFAULT_BASELAYER_CONFIG` environment variable, to define the default base map. Set `type` to any basemap layer type: `carto`, `esri-xyz`, `osm-standard`, `xyz`, `maplibre`, or `protomaps`. Set `config` to that layer's options, using the same keys a panel saves for the layer. Here are some provisioning examples for each base map option.
 
 - **carto** loads the CartoDB tile server. You can choose from `auto`, `dark`, and `light` theme for the base map and can be set as shown below. The `showLabels` tag determines whether or not Grafana shows the Country details on top of the map. Here is an example:
 
@@ -576,6 +616,20 @@ default_baselayer_config = `{
   "config": {
     "theme": "auto",
     "showLabels": true
+  }
+}`
+```
+
+If you set [`carto_api_key`](ref:carto-api-key), Grafana adds the key to every CARTO request, including panels on the default base map, so a keyed CARTO account can be the instance default:
+
+```ini
+[geomap]
+carto_api_key = <your CARTO API key>
+default_baselayer_config = `{
+  "type": "carto",
+  "config": {
+    "theme": "light",
+    "showLabels": false
   }
 }`
 ```
@@ -645,7 +699,62 @@ default_baselayer_config = `{
 }`
 ```
 
-`enable_custom_baselayers` allows you to enable or disable custom open source base maps that are already implemented. The default is `true`.
+- **protomaps** loads the experimental Protomaps vector basemap from your own tile server. It needs the `grafana.geomapProtomapsBasemap` feature toggle. Set `flavor` to `auto`, `light`, `dark`, `white`, `grayscale`, or `black`, `showLabels` to show or hide names, `delivery` to `pmtiles` or `zxy`, and `server` to the base URL of your tile server. Here is an example:
+
+```ini
+[feature_toggles]
+grafana.geomapProtomapsBasemap = true
+
+[geomap]
+default_baselayer_config = `{
+  "type": "protomaps",
+  "config": {
+    "flavor": "grayscale",
+    "showLabels": true,
+    "delivery": "pmtiles",
+    "server": "https://tiles.example.com/"
+  }
+}`
+```
+
+To switch back to the previous default, the CARTO basemap with the theme following Grafana's and labels shown, remove `default_baselayer_config` or leave it empty:
+
+```ini
+[geomap]
+default_baselayer_config =
+```
+
+You can also pin that default explicitly, so a later change to Grafana's built-in default doesn't affect your instance:
+
+```ini
+[geomap]
+default_baselayer_config = `{
+  "type": "carto",
+  "config": {
+    "theme": "auto",
+    "showLabels": true
+  }
+}`
+```
+
+The same settings work as environment variables, for example in Docker:
+
+```
+docker run -p 3000:3000 \
+  -e 'GF_GEOMAP_DEFAULT_BASELAYER_CONFIG={"type":"carto","config":{"theme":"dark","showLabels":true}}' \
+  grafana/grafana:<VERSION>
+```
+
+`enable_custom_baselayers` allows you to enable or disable custom open source base maps that are already implemented. The default is `true`. Set it to `false` to force every geomap panel to use the instance default base layer from `default_baselayer_config`, whatever basemap the panel saved. Panel editors then can't change the basemap:
+
+```ini
+[geomap]
+default_baselayer_config = `{
+  "type": "osm-standard",
+  "config": {}
+}`
+enable_custom_baselayers = false
+```
 
 ### Map controls options
 
