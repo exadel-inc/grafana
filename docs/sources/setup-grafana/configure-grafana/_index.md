@@ -489,7 +489,7 @@ The path to the client cert. Only if server requires client authentication.
 
 #### `server_cert_name`
 
-The common name field of the certificate used by the `mysql` or `postgres` server. Not necessary if `ssl_mode` is set to `skip-verify`.
+The common name field of the certificate used by the `mysql` or `postgres` server. Not necessary if `ssl_mode` is set to `skip-verify`. For `mysql`, defaults to the host name from `host` when left empty.
 
 #### `path`
 
