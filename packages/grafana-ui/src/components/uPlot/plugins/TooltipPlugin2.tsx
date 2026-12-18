@@ -422,7 +422,9 @@ export const TooltipPlugin2 = ({
             adHocFilters = getAdHocFiltersRef.current(closestSeriesIdx, seriesIdxs[closestSeriesIdx]!);
             const oneClickLink = dataLinks.find((dataLink) => dataLink.oneClick === true);
 
-            if (oneClickLink != null) {
+            if (oneClickLink?.onClick != null && !e.shiftKey) {
+              oneClickLink.onClick(e);
+            } else if (oneClickLink != null) {
               window.open(oneClickLink.href, oneClickLink.target ?? '_self');
             } else {
               setTimeout(() => {
