@@ -156,7 +156,7 @@ func TestSubQueryConnectDoesNotConvertOtherErrors(t *testing.T) {
 func executeSubQuery(t *testing.T, queryErr error) *recordingResponder {
 	t.Helper()
 
-	headers := map[string]string{}
+	var headers map[string]string
 	sqr := subQueryREST{
 		builder: &DataSourceAPIBuilder{
 			client: mockClient{
@@ -193,6 +193,7 @@ func executeSubQuery(t *testing.T, queryErr error) *recordingResponder {
 	req.Header.Set("Content-Type", "application/json")
 	handler.ServeHTTP(httptest.NewRecorder(), req)
 
+	require.Equal(t, map[string]string{}, headers)
 	return responder
 }
 

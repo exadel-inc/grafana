@@ -194,6 +194,17 @@ func TestCookiesMiddleware(t *testing.T) {
 			})
 			require.Equal(t, map[string]string{cookieHeaderName: "cookie2="}, cdt.CheckHealthReq.Headers)
 		})
+
+		t.Run("Should forward cookies to outgoing HTTP requests", func(t *testing.T) {
+			cdt := handlertest.NewHandlerMiddlewareTest(t,
+				WithReqContext(req, &user.SignedInUser{}),
+				handlertest.WithMiddlewares(NewCookiesMiddleware([]string{"grafana_session"}), NewHTTPClientMiddleware()),
+			)
+			_, err := cdt.MiddlewareHandler.QueryData(req.Context(), &backend.QueryDataRequest{PluginContext: pluginCtx})
+			require.NoError(t, err)
+
+			require.Equal(t, "cookie2=", sendOutboundRequest(t, cdt.QueryDataCtx).Get(cookieHeaderName))
+		})
 	})
 
 	t.Run("When app", func(t *testing.T) {
