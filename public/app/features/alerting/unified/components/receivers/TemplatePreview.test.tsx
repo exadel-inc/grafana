@@ -215,6 +215,33 @@ describe('TemplatePreview component', () => {
     expect(requests.at(-1)?.kind).toBeUndefined();
   });
 
+  // The backend derives the alert status from endsAt, so a firing alert with a past endsAt must not send it.
+  it('Should drop a past endsAt from firing alerts but keep it for resolved ones', async () => {
+    const requests = capturePreviewRequests(server);
+    const pastEndsAt = '2020-01-01T00:00:00.000Z';
+    render(
+      <TemplatePreview
+        payload={JSON.stringify([
+          { status: 'firing', labels: { alertname: 'a' }, endsAt: pastEndsAt },
+          { status: 'resolved', labels: { alertname: 'b' }, endsAt: pastEndsAt },
+        ])}
+        templateName="potato"
+        templateContent={`{{ define "potato" }}{{ .Status }}{{ end }}`}
+        payloadFormatError={null}
+        setPayloadFormatError={jest.fn()}
+      />,
+      { wrapper: getProviderWraper() }
+    );
+
+    await waitFor(() => {
+      expect(requests.length).toBeGreaterThan(0);
+    });
+    expect(requests.at(-1)?.alerts).toEqual([
+      { status: 'firing', labels: { alertname: 'a' } },
+      { status: 'resolved', labels: { alertname: 'b' }, endsAt: pastEndsAt },
+    ]);
+  });
+
   it('Should render preview response with some errors,  if payload has correct format ', async () => {
     const response: TemplatePreviewResponse = {
       results: [{ name: 'template1', text: 'This is the template result bla bla bla' }],
