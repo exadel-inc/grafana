@@ -178,7 +178,9 @@ func (fr *FileReader) walkDisk(ctx context.Context) error {
 
 	// Find relevant files
 	filesFoundOnDisk := map[string]os.FileInfo{}
-	if err := filepath.Walk(resolvedPath, createWalkFn(filesFoundOnDisk)); err != nil {
+	// The trailing separator makes Walk follow a symlinked root while keeping the configured path as the prefix
+	// of every file path, so a symlink swap (e.g. git-sync) does not change the dashboards' external IDs.
+	if err := filepath.Walk(resolvedPath+string(filepath.Separator), createWalkFn(filesFoundOnDisk)); err != nil {
 		return err
 	}
 
@@ -395,13 +397,23 @@ func (fr *FileReader) getProvisionedDashboardsByPath(ctx context.Context, servic
 		return nil, err
 	}
 
+	rootPath := fr.resolvedPath()
+	// Older versions stored external IDs with symlinks in the configured path resolved.
+	legacyRootPath, _ := filepath.EvalSymlinks(rootPath)
+
 	byPath := map[string]*dashboards.DashboardProvisioning{}
 	for _, pd := range arr {
+		if legacyRootPath != "" && legacyRootPath != rootPath && strings.HasPrefix(pd.ExternalID, legacyRootPath+string(filepath.Separator)) {
+			pd.ExternalID = rootPath + strings.TrimPrefix(pd.ExternalID, legacyRootPath)
+			// clearing the checksum forces a re-save, which stores the external ID under the configured path
+			pd.CheckSum = ""
+		}
+
 		// as a part of the migration of dashboards to unified storage, the dashboard provisiong data will be stored as
 		// an annotation on the dashboard. in modes 0-2, that will only return the relative path. however, we will be comparing
 		// that to the data stored in the dashboard_provisioning table, so we need to change it into the resolved path
-		if !strings.HasPrefix(pd.ExternalID, fr.resolvedPath()) {
-			pd.ExternalID = fr.resolvedPath() + "/" + pd.ExternalID
+		if !strings.HasPrefix(pd.ExternalID, rootPath) {
+			pd.ExternalID = rootPath + "/" + pd.ExternalID
 		}
 
 		byPath[pd.ExternalID] = pd
@@ -635,6 +647,8 @@ func (fr *FileReader) readDashboardFromFile(path string, lastModified time.Time,
 	}, nil
 }
 
+// resolvedPath returns the absolute configured path. Symlinks are deliberately not resolved, so that
+// external IDs stay stable when a symlink in the path is pointed at a new directory.
 func (fr *FileReader) resolvedPath() string {
 	if _, err := os.Stat(fr.Path); os.IsNotExist(err) {
 		fr.log.Error("Cannot read directory", "error", err)
@@ -645,14 +659,9 @@ func (fr *FileReader) resolvedPath() string {
 		fr.log.Error("Could not create absolute path", "path", fr.Path, "error", err)
 	}
 
-	path, err = filepath.EvalSymlinks(path)
-	if err != nil {
-		fr.log.Error("Failed to read content of symlinked path", "path", fr.Path, "error", err)
-	}
-
 	if path == "" {
 		path = fr.Path
-		fr.log.Info("falling back to original path due to EvalSymlink/Abs failure")
+		fr.log.Info("falling back to original path due to Abs failure")
 	}
 	return path
 }
