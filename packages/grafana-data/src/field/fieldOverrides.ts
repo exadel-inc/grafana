@@ -139,7 +139,11 @@ export function applyFieldOverrides(
       }
 
       let matcherOptions = rule.matcher.options;
-      if (rule.matcher.id === FieldMatcherID.byRegexp && typeof matcherOptions === 'string' && options.replaceVariables) {
+      if (
+        rule.matcher.id === FieldMatcherID.byRegexp &&
+        typeof matcherOptions === 'string' &&
+        options.replaceVariables
+      ) {
         matcherOptions = options.replaceVariables(matcherOptions);
       }
 
