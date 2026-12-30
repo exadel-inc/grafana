@@ -25,17 +25,26 @@ const getQueryTypes = (): Array<SelectableValue<GrafanaQueryType>> => [
   {
     label: t('grafana-datasource.query-editor.query-types.label-random-walk', 'Random Walk'),
     value: GrafanaQueryType.RandomWalk,
-    description: t('grafana-datasource.query-editor.query-types.description-random-walk', 'Random signal within the selected time range'),
+    description: t(
+      'grafana-datasource.query-editor.query-types.description-random-walk',
+      'Random signal within the selected time range'
+    ),
   },
   {
     label: t('grafana-datasource.query-editor.query-types.label-live-measurements', 'Live Measurements'),
     value: GrafanaQueryType.LiveMeasurements,
-    description: t('grafana-datasource.query-editor.query-types.description-live-measurements', 'Stream real-time measurements from Grafana'),
+    description: t(
+      'grafana-datasource.query-editor.query-types.description-live-measurements',
+      'Stream real-time measurements from Grafana'
+    ),
   },
   {
     label: t('grafana-datasource.query-editor.query-types.label-list-public-files', 'List public files'),
     value: GrafanaQueryType.List,
-    description: t('grafana-datasource.query-editor.query-types.description-list-public-files', 'Show directory listings for public resources'),
+    description: t(
+      'grafana-datasource.query-editor.query-types.description-list-public-files',
+      'Show directory listings for public resources'
+    ),
   },
 ];
 
@@ -192,7 +201,10 @@ export const QueryEditor = memo(function QueryEditor(props: Props) {
           fields.push({
             value: f,
             label: t('grafana-datasource.query-editor.field-not-loaded', '{{field}} (not loaded)', { field: f }),
-            description: t('grafana-datasource.query-editor.field-not-found', 'Configured, but not found in the query results'),
+            description: t(
+              'grafana-datasource.query-editor.field-not-found',
+              'Configured, but not found in the query results'
+            ),
           });
           distinctFields.add(f);
         }
@@ -206,7 +218,11 @@ export const QueryEditor = memo(function QueryEditor(props: Props) {
 
     return (
       <>
-        <InlineField label={t('grafana-datasource.query-editor.label-channel', 'Channel')} grow={true} labelWidth={labelWidth}>
+        <InlineField
+          label={t('grafana-datasource.query-editor.label-channel', 'Channel')}
+          grow={true}
+          labelWidth={labelWidth}
+        >
           <Select
             options={channels}
             value={currentChannel || ''}
@@ -216,13 +232,19 @@ export const QueryEditor = memo(function QueryEditor(props: Props) {
             placeholder={t('grafana-datasource.query-editor.placeholder-channel', 'Select measurements channel')}
             isClearable={true}
             noOptionsMessage={t('grafana-datasource.query-editor.no-options-channel', 'Enter channel name')}
-            formatCreateLabel={(input: string) => t('grafana-datasource.query-editor.create-label-channel', 'Connect to: {{input}}', { input })}
+            formatCreateLabel={(input: string) =>
+              t('grafana-datasource.query-editor.create-label-channel', 'Connect to: {{input}}', { input })
+            }
           />
         </InlineField>
 
         {channel && (
           <Stack direction="row" gap={0}>
-            <InlineField label={t('grafana-datasource.query-editor.label-fields', 'Fields')} grow={true} labelWidth={labelWidth}>
+            <InlineField
+              label={t('grafana-datasource.query-editor.label-fields', 'Fields')}
+              grow={true}
+              labelWidth={labelWidth}
+            >
               <Select
                 options={fields}
                 value={filter?.fields || []}
@@ -232,7 +254,9 @@ export const QueryEditor = memo(function QueryEditor(props: Props) {
                 placeholder={t('grafana-datasource.query-editor.placeholder-fields', 'All fields')}
                 isClearable={true}
                 noOptionsMessage={t('grafana-datasource.query-editor.no-options-fields', 'Unable to list all fields')}
-                formatCreateLabel={(input: string) => t('grafana-datasource.query-editor.create-label-field', 'Field: {{input}}', { input })}
+                formatCreateLabel={(input: string) =>
+                  t('grafana-datasource.query-editor.create-label-field', 'Field: {{input}}', { input })
+                }
                 isSearchable={true}
                 isMulti={true}
               />
@@ -250,7 +274,10 @@ export const QueryEditor = memo(function QueryEditor(props: Props) {
           </Stack>
         )}
 
-        <Alert title={t('grafana-datasource.query-editor.title-live-measurements', 'Grafana Live - Measurements')} severity="info">
+        <Alert
+          title={t('grafana-datasource.query-editor.title-live-measurements', 'Grafana Live - Measurements')}
+          severity="info"
+        >
           <Trans i18nKey="grafana-datasource.query-editor.body-live-measurements">
             This supports real-time event streams in Grafana core. This feature is under heavy development. Expect the
             interfaces and structures to change as this becomes more production ready.
@@ -277,7 +304,11 @@ export const QueryEditor = memo(function QueryEditor(props: Props) {
 
     return (
       <InlineFieldRow>
-        <InlineField label={t('grafana-datasource.query-editor.label-path', 'Path')} grow={true} labelWidth={labelWidth}>
+        <InlineField
+          label={t('grafana-datasource.query-editor.label-path', 'Path')}
+          grow={true}
+          labelWidth={labelWidth}
+        >
           <Select
             options={displayFolders}
             value={currentFolder || ''}
@@ -286,7 +317,9 @@ export const QueryEditor = memo(function QueryEditor(props: Props) {
             backspaceRemovesValue={true}
             placeholder={t('grafana-datasource.query-editor.placeholder-path', 'Select folder')}
             isClearable={true}
-            formatCreateLabel={(input: string) => t('grafana-datasource.query-editor.create-label-folder', 'Folder: {{input}}', { input })}
+            formatCreateLabel={(input: string) =>
+              t('grafana-datasource.query-editor.create-label-folder', 'Folder: {{input}}', { input })
+            }
           />
         </InlineField>
       </InlineFieldRow>
@@ -297,7 +330,11 @@ export const QueryEditor = memo(function QueryEditor(props: Props) {
     return (
       <>
         <InlineFieldRow>
-          <InlineField label={t('grafana-datasource.query-editor.label-snapshot', 'Snapshot')} grow={true} labelWidth={labelWidth}>
+          <InlineField
+            label={t('grafana-datasource.query-editor.label-snapshot', 'Snapshot')}
+            grow={true}
+            labelWidth={labelWidth}
+          >
             <InlineLabel>
               {t('grafana-datasource.query-editor.snapshot-frames', '', {
                 count: query.snapshot?.length ?? 0,
@@ -330,7 +367,11 @@ export const QueryEditor = memo(function QueryEditor(props: Props) {
   return (
     <>
       <InlineFieldRow>
-        <InlineField label={t('grafana-datasource.query-editor.label-query-type', 'Query type')} grow={true} labelWidth={labelWidth}>
+        <InlineField
+          label={t('grafana-datasource.query-editor.label-query-type', 'Query type')}
+          grow={true}
+          labelWidth={labelWidth}
+        >
           <Select
             options={queryTypeOptions}
             value={queryTypeOptions.find((v) => v.value === queryType) || queryTypeOptions[0]}
