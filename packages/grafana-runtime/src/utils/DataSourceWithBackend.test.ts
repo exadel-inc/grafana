@@ -432,8 +432,8 @@ describe('DataSourceWithBackend', () => {
     );
 
     const { headers } = mock.calls[0][0];
-    expect(headers['X-Dashboard-Title']).toBe('In%C3%ADcio 2025');
-    expect(headers['X-Panel-Title']).toBe('Cota%C3%A7%C3%B5es Di%C3%A1rias 2026');
+    expect(headers?.['X-Dashboard-Title']).toBe('In%C3%ADcio 2025');
+    expect(headers?.['X-Panel-Title']).toBe('Cota%C3%A7%C3%B5es Di%C3%A1rias 2026');
   });
 
   test('omits title headers when titles are blank', async () => {
