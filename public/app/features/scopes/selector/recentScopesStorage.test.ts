@@ -1,5 +1,4 @@
 import { type Scope, type Store } from '@grafana/data';
-
 import { config } from '@grafana/runtime';
 
 import {
