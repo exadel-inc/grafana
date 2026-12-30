@@ -47,6 +47,8 @@ composableKinds: PanelCfg: {
 
 						For markdown syntax help: [commonmark.org/help](https://commonmark.org/help/)
 						"""
+					// Render single line breaks in markdown as <br>. Off by default so existing content does not reflow.
+					breaks?: bool & (*false | _)
 					// Index of the selected frame, when the query returns more than one
 					frameIndex?: number & (*0 | _)
 				} @cuetsy(kind="interface")

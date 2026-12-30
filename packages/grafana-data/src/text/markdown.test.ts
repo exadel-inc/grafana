@@ -43,4 +43,10 @@ describe('Markdown wrapper', () => {
     const str = renderTextPanelMarkdown('<script>alert()</script>');
     expect(str).toBe('&lt;script&gt;alert()&lt;/script&gt;');
   });
+
+  it('should render single line breaks in text panel only when breaks is enabled', () => {
+    expect(renderTextPanelMarkdown('line one\nline two', { breaks: true })).toContain('line one<br>line two');
+    expect(renderTextPanelMarkdown('line one\nline two')).not.toContain('<br>');
+    expect(renderTextPanelMarkdown('line one\nline two', { breaks: false })).not.toContain('<br>');
+  });
 });

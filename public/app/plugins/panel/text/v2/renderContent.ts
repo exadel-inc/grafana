@@ -40,6 +40,7 @@ export interface TextTemplate {
   series?: DataFrame[];
   renderMode?: RenderMode;
   format?: string;
+  breaks?: boolean;
   /** Per-row renders only. */
   rowWindow?: RowWindow;
 }
@@ -264,5 +265,5 @@ export function renderContent(
 ): InterpolatedContent {
   const { content, truncated } = interpolateTemplate(template, replaceVariables);
 
-  return { content: transformContent(template.mode, content, disableSanitizeHtml), truncated };
+  return { content: transformContent(template.mode, content, disableSanitizeHtml, template.breaks), truncated };
 }

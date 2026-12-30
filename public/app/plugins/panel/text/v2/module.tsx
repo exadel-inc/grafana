@@ -1,7 +1,7 @@
 import { FieldConfigProperty, PanelPlugin, type PanelOptionsSupplier } from '@grafana/data';
 import { t } from '@grafana/i18n';
 
-import { defaultCodeOptions, defaultOptions, type Options, RenderMode } from '../panelcfg.gen';
+import { defaultCodeOptions, defaultOptions, type Options, RenderMode, TextMode } from '../panelcfg.gen';
 
 import { TextNGPanel } from './TextNGPanel';
 import { hasRenderableData, MAX_RENDERED_ROWS } from './renderContent';
@@ -29,6 +29,15 @@ export const textNGPanelOptions: PanelOptionsSupplier<Options> = (builder) => {
   addHiddenOption('content', defaultOptions.content);
   addHiddenOption('code.language', defaultCodeOptions.language);
   addHiddenOption('code.showLineNumbers', defaultCodeOptions.showLineNumbers);
+
+  builder.addBooleanSwitch({
+    path: 'breaks',
+    name: t('textng.options.breaks', 'Line breaks'),
+    description: t('textng.options.breaks-description', 'Render single line breaks as new lines'),
+    category,
+    defaultValue: defaultOptions.breaks,
+    showIf: (options) => options.mode === TextMode.Markdown,
+  });
 
   builder.addRadio({
     path: 'renderMode',

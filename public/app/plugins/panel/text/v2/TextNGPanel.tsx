@@ -286,6 +286,7 @@ export function TextNGPanel(props: Props) {
         onSplitSizeChange={(size) => splitSizeByPanel.set(eventBus, size)}
         content={content}
         mode={options.mode}
+        breaks={options.breaks}
         showLineNumbers={options.code?.showLineNumbers ?? false}
         codeLanguage={options.code?.language}
         renderMode={renderMode}
@@ -540,6 +541,7 @@ function renderPanelContent(
           renderMode,
           rowWindow,
           format: getInterpolateFormat(options.mode, options.code?.language),
+          breaks: options.breaks,
         },
         replaceVariables,
         config.disableSanitizeHtml

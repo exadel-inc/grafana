@@ -18081,11 +18081,13 @@
   },
   "text": {
     "category-text": "Text",
+    "description-breaks": "Render single line breaks as new lines",
     "mode-options": {
       "label-code": "Code",
       "label-html": "HTML",
       "label-markdown": "Markdown"
     },
+    "name-breaks": "Line breaks",
     "name-content": "Content",
     "name-language": "Language",
     "name-mode": "Mode",
@@ -18148,6 +18150,8 @@
       "label": "Query"
     },
     "options": {
+      "breaks": "Line breaks",
+      "breaks-description": "Render single line breaks as new lines",
       "page-size": "Page size",
       "page-size-description": "Number of rows per page. When empty, the page size is based on the panel height.",
       "page-size-placeholder": "auto",

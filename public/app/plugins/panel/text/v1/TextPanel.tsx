@@ -113,6 +113,7 @@ function processContent(options: Options, interpolate: InterpolateFunction, disa
       // default to markdown
       content = renderTextPanelMarkdown(content, {
         noSanitize: disableSanitizeHtml,
+        breaks: options.breaks,
       });
   }
 

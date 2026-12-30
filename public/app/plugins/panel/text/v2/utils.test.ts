@@ -29,6 +29,11 @@ describe('transformContent', () => {
     expect(transformContent(TextMode.Markdown, '# Title', false)).toContain('<h1');
   });
 
+  it('renders single markdown line breaks only when breaks is on', () => {
+    expect(transformContent(TextMode.Markdown, 'line one\nline two', false, true)).toContain('line one<br>line two');
+    expect(transformContent(TextMode.Markdown, 'line one\nline two', false)).not.toContain('<br>');
+  });
+
   it('sanitizes HTML by default', () => {
     const html = transformContent(TextMode.HTML, '<script>alert(1)</script><p>safe</p>', false);
 

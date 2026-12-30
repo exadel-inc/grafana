@@ -24,7 +24,12 @@ export function getInterpolateFormat(mode: TextMode, codeLanguage?: CodeLanguage
 }
 
 /** Shared by the panel and the edit-time preview so they can't diverge. */
-export function transformContent(mode: TextMode, content: string, disableSanitizeHtml: boolean): string {
+export function transformContent(
+  mode: TextMode,
+  content: string,
+  disableSanitizeHtml: boolean,
+  breaks?: boolean
+): string {
   switch (mode) {
     case TextMode.Code:
       break;
@@ -37,6 +42,7 @@ export function transformContent(mode: TextMode, content: string, disableSanitiz
     default:
       content = renderTextPanelMarkdown(content, {
         noSanitize: disableSanitizeHtml,
+        breaks,
       });
   }
 
