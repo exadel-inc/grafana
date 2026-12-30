@@ -3752,6 +3752,15 @@ var (
 		},
 
 		// tl;dr: name your new flag `component.featureName`, specify Go and/or React generation targets, and use with OpenFeature!
+		{
+			Name:         "plugins.stripAcceptEncoding",
+			Description:  "Removes the Accept-Encoding header from resource requests sent to backend plugins",
+			Stage:        FeatureStageExperimental,
+			Owner:        grafanaCatalogSquad,
+			Generate:     Generate{Go: true},
+			Expression:   "false",
+			HideFromDocs: true,
+		},
 		//
 		// Adding a new feature flag? Be sure to check out the updated docs at /contribute/feature-toggles.md#Steps-to-adding-a-feature-toggle
 		// to follow new naming conventions and usage!

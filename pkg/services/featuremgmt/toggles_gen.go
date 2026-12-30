@@ -1097,4 +1097,8 @@ const (
 	// FlagAlertingPrometheusConversionRuleSequences
 	// Writes rule groups imported through the Prometheus conversion API through the rules API, with a rule sequence for each group that has a recording rule
 	FlagAlertingPrometheusConversionRuleSequences = "alerting.prometheusConversionRuleSequences"
+
+	// FlagPluginsStripAcceptEncoding
+	// Removes the Accept-Encoding header from resource requests sent to backend plugins
+	FlagPluginsStripAcceptEncoding = "plugins.stripAcceptEncoding"
 )

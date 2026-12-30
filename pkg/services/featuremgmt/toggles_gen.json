@@ -5900,6 +5900,20 @@
     },
     {
       "metadata": {
+        "name": "plugins.stripAcceptEncoding",
+        "resourceVersion": "1797550357565",
+        "creationTimestamp": "2026-12-17T23:32:37Z"
+      },
+      "spec": {
+        "description": "Removes the Accept-Encoding header from resource requests sent to backend plugins",
+        "stage": "experimental",
+        "codeowner": "@grafana/grafana-catalog",
+        "hideFromDocs": true,
+        "expression": "false"
+      }
+    },
+    {
+      "metadata": {
         "name": "plugins.useMTPluginInstall",
         "resourceVersion": "1795439959840",
         "creationTimestamp": "2026-11-23T13:19:19Z"

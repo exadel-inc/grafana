@@ -18,9 +18,10 @@ import (
 )
 
 const (
-	setCookieHeaderName   = "Set-Cookie"
-	contentTypeHeaderName = "Content-Type"
-	defaultContentType    = "application/json"
+	setCookieHeaderName      = "Set-Cookie"
+	acceptEncodingHeaderName = "Accept-Encoding"
+	contentTypeHeaderName    = "Content-Type"
+	defaultContentType       = "application/json"
 )
 
 var _ plugins.Client = (*Service)(nil)
@@ -40,12 +41,16 @@ var passthroughErrors = []error{
 }
 
 type Service struct {
-	pluginRegistry registry.Service
+	pluginRegistry      registry.Service
+	stripAcceptEncoding func(ctx context.Context) bool
 }
 
-func ProvideService(pluginRegistry registry.Service) *Service {
+// ProvideService returns a plugin client. When stripAcceptEncoding is non-nil and returns true,
+// the Accept-Encoding header is removed from resource requests.
+func ProvideService(pluginRegistry registry.Service, stripAcceptEncoding func(ctx context.Context) bool) *Service {
 	return &Service{
-		pluginRegistry: pluginRegistry,
+		pluginRegistry:      pluginRegistry,
+		stripAcceptEncoding: stripAcceptEncoding,
 	}
 }
 
@@ -139,6 +144,11 @@ func (s *Service) CallResource(ctx context.Context, req *backend.CallResourceReq
 	removeConnectionHeaders(req.Headers)
 	removeHopByHopHeaders(req.Headers)
 	removeNonAllowedHeaders(req.Headers)
+	// An explicit Accept-Encoding makes Go's HTTP client stop decompressing transparently, so a plugin
+	// forwarding the browser's headers upstream would receive a compressed body it did not ask for.
+	if s.stripAcceptEncoding != nil && s.stripAcceptEncoding(ctx) {
+		removeHeader(req.Headers, acceptEncodingHeaderName)
+	}
 
 	processedStreams := 0
 	wrappedSender := backend.CallResourceResponseSenderFunc(func(res *backend.CallResourceResponse) error {
@@ -345,8 +355,12 @@ func removeHopByHopHeaders(h map[string][]string) {
 }
 
 func removeNonAllowedHeaders(h map[string][]string) {
+	removeHeader(h, setCookieHeaderName)
+}
+
+func removeHeader(h map[string][]string, name string) {
 	for k := range h {
-		if textproto.CanonicalMIMEHeaderKey(k) == setCookieHeaderName {
+		if textproto.CanonicalMIMEHeaderKey(k) == name {
 			delete(h, k)
 		}
 	}

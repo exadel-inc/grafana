@@ -21,7 +21,7 @@ import (
 func TestQueryData(t *testing.T) {
 	t.Run("Empty registry should return not registered error", func(t *testing.T) {
 		registry := pluginfakes.NewFakePluginRegistry()
-		client := ProvideService(registry)
+		client := ProvideService(registry, nil)
 		_, err := client.QueryData(t.Context(), &backend.QueryDataRequest{})
 		require.Error(t, err)
 		require.ErrorIs(t, err, plugins.ErrPluginNotRegistered)
@@ -81,7 +81,7 @@ func TestQueryData(t *testing.T) {
 				err := registry.Add(t.Context(), p)
 				require.NoError(t, err)
 
-				client := ProvideService(registry)
+				client := ProvideService(registry, nil)
 				_, err = client.QueryData(t.Context(), &backend.QueryDataRequest{
 					PluginContext: backend.PluginContext{
 						PluginID: "grafana",
@@ -101,7 +101,7 @@ func TestQueryData(t *testing.T) {
 func TestQueryChunkedData(t *testing.T) {
 	t.Run("Empty registry should return not registered error", func(t *testing.T) {
 		registry := pluginfakes.NewFakePluginRegistry()
-		c := ProvideService(registry)
+		c := ProvideService(registry, nil)
 		err := c.QueryChunkedData(t.Context(), &backend.QueryChunkedDataRequest{}, backend.NewChunkedDataWriter(backend.DataFrameFormat_ARROW, nil))
 		require.ErrorIs(t, err, plugins.ErrPluginNotRegistered)
 	})
@@ -174,7 +174,7 @@ func TestQueryChunkedData(t *testing.T) {
 				})
 				require.NoError(t, registry.Add(t.Context(), p))
 
-				c := ProvideService(registry)
+				c := ProvideService(registry, nil)
 				err := c.QueryChunkedData(
 					t.Context(),
 					&backend.QueryChunkedDataRequest{PluginContext: backend.PluginContext{PluginID: "grafana"}},
@@ -194,7 +194,7 @@ func TestQueryChunkedData(t *testing.T) {
 func TestCheckHealth(t *testing.T) {
 	t.Run("empty plugin registry should return plugin not registered error", func(t *testing.T) {
 		registry := pluginfakes.NewFakePluginRegistry()
-		client := ProvideService(registry)
+		client := ProvideService(registry, nil)
 		_, err := client.CheckHealth(t.Context(), &backend.CheckHealthRequest{})
 		require.Error(t, err)
 		require.ErrorIs(t, err, plugins.ErrPluginNotRegistered)
@@ -240,7 +240,7 @@ func TestCheckHealth(t *testing.T) {
 				err := registry.Add(t.Context(), p)
 				require.NoError(t, err)
 
-				client := ProvideService(registry)
+				client := ProvideService(registry, nil)
 				_, err = client.CheckHealth(t.Context(), &backend.CheckHealthRequest{
 					PluginContext: backend.PluginContext{
 						PluginID: "grafana",
@@ -304,7 +304,7 @@ func TestCallResource(t *testing.T) {
 		err := registry.Add(t.Context(), p)
 		require.NoError(t, err)
 
-		client := ProvideService(registry)
+		client := ProvideService(registry, nil)
 
 		err = client.CallResource(t.Context(), req, sender)
 		require.NoError(t, err)
@@ -318,6 +318,37 @@ func TestCallResource(t *testing.T) {
 		require.Equal(t, http.StatusOK, res.Status)
 		require.Equal(t, []byte(backendResponse), res.Body)
 		require.Equal(t, "should not be deleted", actualReq.Headers["X-Custom"][0])
+	})
+
+	t.Run("Should strip Accept-Encoding request header only when enabled", func(t *testing.T) {
+		for _, enabled := range []bool{false, true} {
+			reqHeaders := map[string][]string{
+				"accept-encoding": {"gzip, deflate, br, zstd"},
+				"Accept":          {"application/json"},
+				"Content-Type":    {"application/json"},
+			}
+			var actualReq *backend.CallResourceRequest
+			p.RegisterClient(&fakePluginBackend{
+				crr: func(ctx context.Context, req *backend.CallResourceRequest, sender backend.CallResourceResponseSender) error {
+					actualReq = req
+					return sender.Send(&backend.CallResourceResponse{Status: http.StatusOK})
+				},
+			})
+			require.NoError(t, registry.Add(t.Context(), p))
+
+			client := ProvideService(registry, func(context.Context) bool { return enabled })
+			err := client.CallResource(t.Context(), &backend.CallResourceRequest{
+				PluginContext: backend.PluginContext{PluginID: "pid"},
+				Headers:       reqHeaders,
+			}, backend.CallResourceResponseSenderFunc(func(*backend.CallResourceResponse) error { return nil }))
+			require.NoError(t, err)
+
+			require.NotNil(t, actualReq)
+			_, hasAcceptEncoding := actualReq.Headers["accept-encoding"]
+			require.Equal(t, !enabled, hasAcceptEncoding)
+			require.Equal(t, "application/json", actualReq.Headers["Accept"][0])
+			require.Equal(t, "application/json", actualReq.Headers["Content-Type"][0])
+		}
 	})
 
 	t.Run("Should strip request and response headers present in Connection", func(t *testing.T) {
@@ -367,7 +398,7 @@ func TestCallResource(t *testing.T) {
 		err := registry.Add(t.Context(), p)
 		require.NoError(t, err)
 
-		client := ProvideService(registry)
+		client := ProvideService(registry, nil)
 
 		err = client.CallResource(t.Context(), req, sender)
 		require.NoError(t, err)
@@ -413,7 +444,7 @@ func TestCallResource(t *testing.T) {
 		err := registry.Add(t.Context(), p)
 		require.NoError(t, err)
 
-		client := ProvideService(registry)
+		client := ProvideService(registry, nil)
 
 		err = client.CallResource(t.Context(), req, sender)
 		require.NoError(t, err)
@@ -455,7 +486,7 @@ func TestCallResource(t *testing.T) {
 		err := registry.Add(t.Context(), p)
 		require.NoError(t, err)
 
-		client := ProvideService(registry)
+		client := ProvideService(registry, nil)
 
 		err = client.CallResource(t.Context(), req, sender)
 		require.NoError(t, err)
@@ -523,7 +554,7 @@ func TestCallResource(t *testing.T) {
 				err := registry.Add(t.Context(), p)
 				require.NoError(t, err)
 
-				client := ProvideService(registry)
+				client := ProvideService(registry, nil)
 
 				err = client.CallResource(t.Context(), req, sender)
 				require.NoError(t, err)
@@ -577,7 +608,7 @@ func TestCallResourceErrors(t *testing.T) {
 			})
 			require.NoError(t, registry.Add(t.Context(), p))
 
-			client := ProvideService(registry)
+			client := ProvideService(registry, nil)
 			err := client.CallResource(
 				t.Context(),
 				&backend.CallResourceRequest{PluginContext: backend.PluginContext{PluginID: "pid"}},
