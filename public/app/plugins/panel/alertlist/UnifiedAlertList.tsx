@@ -440,7 +440,11 @@ function filterRules(props: PanelProps<UnifiedAlertListOptions>, rules: Combined
       ? filterAlerts(
           {
             stateFilter: options.stateFilter,
-            alertInstanceLabelFilter: replaceVariables(options.alertInstanceLabelFilter, undefined, VariableFormatID.Pipe),
+            alertInstanceLabelFilter: replaceVariables(
+              options.alertInstanceLabelFilter,
+              undefined,
+              VariableFormatID.Pipe
+            ),
           },
           alertingRule.alerts ?? []
         )
