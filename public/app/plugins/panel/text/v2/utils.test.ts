@@ -34,7 +34,7 @@ describe('transformContent', () => {
     expect(transformContent(TextMode.Markdown, 'line one\nline two', false)).not.toContain('<br>');
   });
 
-    it('sanitizes HTML by default', () => {
+  it('sanitizes HTML by default', () => {
     const html = transformContent(TextMode.HTML, '<script>alert(1)</script><p>safe</p>', false);
 
     expect(html).not.toContain('<script>');

@@ -248,7 +248,8 @@ export function TextNGEditor({
   );
 
   const previewHtml = useMemo(
-    () => (mode === TextMode.Code ? '' : transformContent(mode, interpolatedContent, config.disableSanitizeHtml, breaks)),
+    () =>
+      mode === TextMode.Code ? '' : transformContent(mode, interpolatedContent, config.disableSanitizeHtml, breaks),
     [mode, interpolatedContent, breaks]
   );
 
