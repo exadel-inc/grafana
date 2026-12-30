@@ -47,7 +47,7 @@ func TestSymlinkSwapKeepsProvisionedDashboards(t *testing.T) {
 	require.NoError(t, err)
 	for _, target := range []string{"foo", "bar"} {
 		require.NoError(t, os.Mkdir(filepath.Join(dir, target), 0o750))
-		require.NoError(t, os.WriteFile(filepath.Join(dir, target, "dashboard1.json"), dashboardJSON, 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, target, "dashboard1.json"), dashboardJSON, 0o600)) //nolint:gosec // test-only path under t.TempDir()
 	}
 	link := filepath.Join(dir, "grafana")
 	require.NoError(t, os.Symlink("foo", link))
