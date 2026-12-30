@@ -1148,9 +1148,7 @@ export function hasMismatchedNestedFrames(nestedFramesField: Field<DataFrame[] |
   return rest.some(
     (frame) =>
       frame.fields.length !== first.fields.length ||
-      frame.fields.some(
-        (field, i) => field.type !== first.fields[i].type || getDisplayName(field) !== getDisplayName(first.fields[i])
-      )
+      frame.fields.some((field, i) => field.type !== first.fields[i].type || field.name !== first.fields[i].name)
   );
 }
 
