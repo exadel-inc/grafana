@@ -114,6 +114,12 @@ interface DatasourcesV0HealthCheckResult {
   details?: HealthCheckResultDetails;
 }
 
+// Browsers send non-ASCII header characters as raw Latin-1 bytes, which strict proxies/WAFs reject.
+// Percent-encoding them as UTF-8 matches what the backend already forwards to plugins for such values.
+function toHeaderSafeValue(value?: string): string | undefined {
+  return value?.trim().replace(/[^\x20-\x7E]+/g, encodeURIComponent);
+}
+
 function toHealthCheckResult(v: DatasourcesV0HealthCheckResult): HealthCheckResult {
   const status: HealthStatus =
     v.status === HealthStatus.OK || v.status === HealthStatus.Error || v.status === HealthStatus.Unknown
@@ -325,14 +331,16 @@ class DataSourceWithBackend<
 
     if (request.dashboardUID) {
       headers[PluginRequestHeaders.DashboardUID] = request.dashboardUID;
-      if (request.dashboardTitle) {
-        headers[PluginRequestHeaders.DashboardTitle] = request.dashboardTitle;
+      const dashboardTitle = toHeaderSafeValue(request.dashboardTitle);
+      if (dashboardTitle) {
+        headers[PluginRequestHeaders.DashboardTitle] = dashboardTitle;
       }
       if (request.panelId) {
         headers[PluginRequestHeaders.PanelID] = `${request.panelId}`;
       }
-      if (request.panelName) {
-        headers[PluginRequestHeaders.PanelTitle] = request.panelName;
+      const panelTitle = toHeaderSafeValue(request.panelName);
+      if (panelTitle) {
+        headers[PluginRequestHeaders.PanelTitle] = panelTitle;
       }
     }
     if (request.panelPluginId) {
