@@ -54,7 +54,7 @@ func TestIntegrationCreateQueryInQueryHistory(t *testing.T) {
 			require.NoError(t, err)
 			t.Cleanup(func() {
 				// t.Context() is already canceled when cleanup runs.
-				err := sc.sqlStore.WithDbSession(context.Background(), func(session *db.Session) error {
+				err := sc.sqlStore.WithDbSession(context.WithoutCancel(t.Context()), func(session *db.Session) error {
 					_, err := session.Exec("ALTER TABLE query_history_details_tmp RENAME TO query_history_details")
 					return err
 				})
