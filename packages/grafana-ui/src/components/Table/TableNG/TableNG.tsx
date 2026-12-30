@@ -12,7 +12,7 @@ import { TableFlat } from './TableFlat';
 import { TableNested } from './TableNested';
 import { IS_SAFARI_26 } from './styles';
 import { type TableNGProps } from './types';
-import { getDisplayName } from './utils';
+import { getDisplayName, hasMismatchedNestedFrames } from './utils';
 
 // Display names are cached (or not) across the whole frame at once, so a sample of the first
 // fields is enough to tell whether a consumer already called `cacheFieldDisplayNames` — no need
@@ -177,7 +177,16 @@ export function TableNG(props: TableNGProps) {
     cacheFieldDisplayNames([data]);
   }, [data]);
 
-  const nestedDataField = useMemo(() => data.fields.find((f) => f.type === FieldType.nestedFrames), [data.fields]);
+  const nestedDataField = useMemo(() => {
+    const field = data.fields.find((f) => f.type === FieldType.nestedFrames);
+    if (field && hasMismatchedNestedFrames(field)) {
+      console.warn(
+        `Table: nested frames in field "${getDisplayName(field)}" have different fields or field order; rendering without nested rows.`
+      );
+      return undefined;
+    }
+    return field;
+  }, [data.fields]);
   const tableHasGeoCell = useMemo(() => hasGeoCell(data), [data]);
 
   const { initialSortBy, ...tableProps } = props;

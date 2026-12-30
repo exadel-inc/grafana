@@ -1121,6 +1121,43 @@ describe('TableNG', () => {
       expect(container.querySelector('[aria-label="Expand row"]')).not.toBeInTheDocument();
     });
 
+    it('renders the parent rows without nesting and warns when nested frames have mismatched fields', () => {
+      const frame = createNestedDataFrame();
+      const nestedField = frame.fields.find((field) => field.type === FieldType.nestedFrames)!;
+      const [first] = nestedField.values[0];
+      const reordered = { ...first, fields: [...first.fields].reverse() };
+      nestedField.values = [[first], [reordered]];
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+      render(<TableNG data={frame} width={800} height={600} />);
+
+      expect(screen.getByText('A1')).toBeInTheDocument();
+      expect(screen.getByText('A2')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Expand row' })).not.toBeInTheDocument();
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('different fields or field order'));
+      warn.mockRestore();
+    });
+
+    it('keeps nested rows when nested frames share fields but have different frame names', () => {
+      const child = (name: string) =>
+        withFieldOverrides(toDataFrame({ name, fields: [{ name: 'Value', type: FieldType.number, values: [1] }] }));
+      const frame = withFieldOverrides(
+        toDataFrame({
+          fields: [
+            { name: 'Group', type: FieldType.string, values: ['East', 'West'] },
+            { name: 'Children', type: FieldType.nestedFrames, values: [[child('east')], [child('west')]] },
+          ],
+        })
+      );
+      const warn = jest.spyOn(console, 'warn');
+
+      render(<TableNG data={frame} width={800} height={600} />);
+
+      expect(screen.getAllByRole('button', { name: 'Expand row' })).toHaveLength(2);
+      expect(warn).not.toHaveBeenCalled();
+      warn.mockRestore();
+    });
+
     it('keeps the expander as the first column when there are no rows to expand', () => {
       // The first data column's header only lines up with the panel title when the expander sits in
       // front of it, so the expander column stays even with nothing to expand. rdg's
